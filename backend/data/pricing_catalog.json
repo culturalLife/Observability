@@ -1,0 +1,124 @@
+{
+  "catalog_version": "2026-08-26.2",
+  "effective_date": "2026-08-26",
+  "currency": "USD",
+  "unit": "per_1M_tokens",
+  "cache_tokens_included_in_input": true,
+  "models": {
+    "mistral-large-latest": {
+      "provider": "mistral",
+      "tier": "frontier",
+      "input": 0.50,
+      "output": 1.50,
+      "cache_read": 0.05,
+      "cache_write": 0.50,
+      "downgrade_candidates": [
+        "mistral-small-latest",
+        "ministral-8b-latest"
+      ]
+    },
+    "mistral-medium-latest": {
+      "provider": "mistral",
+      "tier": "frontier",
+      "input": 1.50,
+      "output": 7.50,
+      "cache_read": 0.15,
+      "cache_write": 1.50,
+      "downgrade_candidates": [
+        "mistral-large-latest",
+        "mistral-small-latest"
+      ]
+    },
+    "mistral-small-latest": {
+      "provider": "mistral",
+      "tier": "standard",
+      "input": 0.15,
+      "output": 0.60,
+      "cache_read": 0.015,
+      "cache_write": 0.15,
+      "downgrade_candidates": [
+        "ministral-8b-latest",
+        "ministral-3b-latest"
+      ]
+    },
+    "ministral-14b-latest": {
+      "provider": "mistral",
+      "tier": "standard",
+      "input": 0.20,
+      "output": 0.20,
+      "cache_read": 0.02,
+      "cache_write": 0.20,
+      "downgrade_candidates": [
+        "ministral-8b-latest",
+        "ministral-3b-latest"
+      ]
+    },
+    "ministral-8b-latest": {
+      "provider": "mistral",
+      "tier": "edge",
+      "input": 0.15,
+      "output": 0.15,
+      "cache_read": 0.015,
+      "cache_write": 0.15,
+      "downgrade_candidates": [
+        "ministral-3b-latest"
+      ]
+    },
+    "ministral-3b-latest": {
+      "provider": "mistral",
+      "tier": "edge",
+      "input": 0.10,
+      "output": 0.10,
+      "cache_read": 0.01,
+      "cache_write": 0.10,
+      "downgrade_candidates": []
+    },
+    "codestral-latest": {
+      "provider": "mistral",
+      "tier": "specialized",
+      "input": 0.20,
+      "output": 0.60,
+      "cache_read": 0.02,
+      "cache_write": 0.20,
+      "downgrade_candidates": []
+    },
+    "open-mistral-nemo": {
+      "provider": "mistral",
+      "tier": "standard",
+      "input": 0.15,
+      "output": 0.15,
+      "cache_read": 0.015,
+      "cache_write": 0.15,
+      "downgrade_candidates": []
+    },
+    "open-mistral-7b": {
+      "provider": "mistral",
+      "tier": "mini",
+      "input": 0.20,
+      "output": 0.20,
+      "cache_read": 0.02,
+      "cache_write": 0.20,
+      "downgrade_candidates": []
+    }
+  },
+  "aliases": {
+    "mistral-large-3": "mistral-large-latest",
+    "mistral-large-2411": "mistral-large-latest",
+    "mistral-large-2407": "mistral-large-latest",
+    "mistral-large": "mistral-large-latest",
+    "mistral-medium-3.5": "mistral-medium-latest",
+    "mistral-medium": "mistral-medium-latest",
+    "mistral-small-4": "mistral-small-latest",
+    "mistral-small-2409": "mistral-small-latest",
+    "mistral-small": "mistral-small-latest",
+    "ministral-3-14b": "ministral-14b-latest",
+    "ministral-14b": "ministral-14b-latest",
+    "ministral-3-8b": "ministral-8b-latest",
+    "ministral-8b": "ministral-8b-latest",
+    "ministral-3-3b": "ministral-3b-latest",
+    "ministral-3b": "ministral-3b-latest",
+    "codestral-2405": "codestral-latest",
+    "codestral": "codestral-latest",
+    "open-mistral-nemo-2407": "open-mistral-nemo"
+  }
+}

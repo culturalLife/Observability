@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:/__no_such_dir__'; uv run --directory backend uvicorn main:app --host 127.0.0.1 --port 8001 --reload"],
+      "port": 8001
+    },
+    {
+      "name": "frontend-3",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend-3", "run", "dev", "--", "--port", "8080", "--strictPort"],
+      "port": 8080
+    },
+    {
+      "name": "frontend_v3",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend_v3", "run", "dev", "--", "--port", "8081", "--strictPort"],
+      "port": 8081
+    }
+  ]
+}

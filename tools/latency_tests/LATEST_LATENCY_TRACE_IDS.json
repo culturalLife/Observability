@@ -1,0 +1,194 @@
+[
+  {
+    "scenario_name": "Cascading Handoff Delay",
+    "latency_type": "CASCADING_HANDOFF_DELAY",
+    "latency_type_explanation": "An upstream agent stalls on a heavy task, which starves and delays all downstream agents waiting for its output.",
+    "execution_id": "lat-cascade-7498fe85",
+    "trace_id": "fe545269c15f80f6935812ace52060d6",
+    "total_duration_ms": 12482.75,
+    "status": "SUCCESS",
+    "step_count": 3,
+    "summary": "Upstream DocumentIngestionAgent caused 3.2s stall, delaying downstream agents.",
+    "details": {
+      "bottleneck_agent": "DocumentIngestionAgent",
+      "bottleneck_duration_s": 3.2
+    }
+  },
+  {
+    "scenario_name": "Ping-Pong Loop Thrash Handoff",
+    "latency_type": "LOOP_THRASH_HANDOFF",
+    "latency_type_explanation": "Two or more agents get stuck in a 'ping-pong' loop, continually handing the task back and forth due to ambiguity before finally resolving it.",
+    "execution_id": "lat-loop-4f57e780",
+    "trace_id": "13e8be2a9f1a36c507ec2195db7561f4",
+    "total_duration_ms": 17649.76,
+    "status": "SUCCESS",
+    "step_count": 8,
+    "summary": "Cyclical handoff thrashing between TriageAgent and PolicyValidationAgent across 4 iterations.",
+    "details": {
+      "iterations": 4,
+      "total_handoff_cycles": 8
+    }
+  },
+  {
+    "scenario_name": "Blocking Tool / External I/O Stall",
+    "latency_type": "BLOCKING_TOOL_STALL",
+    "latency_type_explanation": "An agent executes a slow, synchronous network or database tool call that blocks the execution thread completely.",
+    "execution_id": "lat-tool-stall-94a36874",
+    "trace_id": "aeddcfaacb71413a64e8a5476bb7a887",
+    "total_duration_ms": 8137.2,
+    "status": "SUCCESS",
+    "step_count": 3,
+    "summary": "LegacyDatabaseAgent blocked for 3.6s on slow tool query_legacy_sap_erp.",
+    "details": {
+      "slow_tool": "query_legacy_sap_erp",
+      "tool_delay_s": 3.6
+    }
+  },
+  {
+    "scenario_name": "Token Bloat & High TTFT Latency",
+    "latency_type": "TOKEN_BLOAT_LATENCY",
+    "latency_type_explanation": "Passing massive, unpruned context between agents, which causes high Time-To-First-Token (TTFT) and drags down generation speed.",
+    "execution_id": "lat-bloat-9eedcbd9",
+    "trace_id": "92d1a62c50bbf6c57a7c9dcf5fc5bfbb",
+    "total_duration_ms": 5186.27,
+    "status": "SUCCESS",
+    "step_count": 2,
+    "summary": "35,400 token context payload caused elevated TTFT (2400ms) and LLM generation drag (2.8s).",
+    "details": {
+      "prompt_tokens": 35400,
+      "ttft_ms": 2400,
+      "llm_processing_s": 2.8
+    },
+    "remediation_applied": "Implemented context pruning to compress oversized 35,400 token payload down to 8,000 tokens before handoff, significantly reducing TTFT and downstream generation drag."
+  },
+  {
+    "scenario_name": "Fan-out Straggler Bottleneck",
+    "latency_type": "FANOUT_STRAGGLER_DELAY",
+    "latency_type_explanation": "When fanning out tasks to multiple parallel agents, one slow 'straggler' agent takes significantly longer than the others, delaying the final aggregation step.",
+    "execution_id": "lat-fanout-7d67bf7b",
+    "trace_id": "b4af446185db8fe58e5b3afb52682a74",
+    "total_duration_ms": 6274.43,
+    "status": "SUCCESS",
+    "step_count": 5,
+    "summary": "Parallel CreditBureauStragglerAgent took 3.9s, gating the entire fan-in aggregation.",
+    "details": {
+      "straggler_agent": "CreditBureauStragglerAgent",
+      "straggler_duration_s": 3.9
+    },
+    "remediation_applied": "Wrapped execution in asyncio.wait_for() with a strict 1.5s timeout, defaulting to a fallback state if it hangs to restore SLA compliance."
+  },
+  {
+    "scenario_name": "Retry Storm & Degraded Fallback",
+    "latency_type": "RETRY_STORM_BACKOFF",
+    "latency_type_explanation": "A flaky tool connection causes multiple consecutive timeout retries with exponential backoffs, compounding delays before it finally falls back.",
+    "execution_id": "lat-retry-f1b13347",
+    "trace_id": "8dde55a7a3cbf768d3171cfdbbfa39fc",
+    "total_duration_ms": 6592.02,
+    "status": "DEGRADED",
+    "step_count": 5,
+    "summary": "3 sequential timeout retries with exponential backoffs caused 5.4s delay before degraded fallback.",
+    "details": {
+      "attempts": 3,
+      "cumulative_backoff_s": 2.4000000000000004
+    }
+  },
+  {
+    "scenario_name": "Clean Optimal Baseline",
+    "latency_type": "CLEAN_OPTIMAL_BASELINE",
+    "latency_type_explanation": "The healthy control reference. A fast, flawless handoff completing quickly with zero errors or stalls.",
+    "execution_id": "lat-clean-f718dcf2",
+    "trace_id": "0bb9d5cd3dc69bee321425539e54554c",
+    "total_duration_ms": 845.99,
+    "status": "SUCCESS",
+    "step_count": 2,
+    "summary": "Optimal reference handoff completed in under 400ms without latency defects.",
+    "details": {
+      "duration_ms": 845.9927000003518
+    },
+    "remediation_applied": "Split sequential intake and dispatch functions into separate async functions and executed concurrently via asyncio.gather(), dropping latency from 845ms to 109ms."
+  },
+  {
+    "scenario_name": "Model Oversizing LLM Delay",
+    "latency_type": "MODEL_OVERSIZING_LLM_DELAY",
+    "latency_type_explanation": "Using a massive frontier model for a trivial task when a smaller, faster model would perform identically.",
+    "execution_id": "lat-oversize-00e347f2",
+    "trace_id": "a5ce951d951c695ecf7c72070b43b6ca",
+    "total_duration_ms": 4797.42,
+    "status": "SUCCESS",
+    "step_count": 2,
+    "summary": "mistral-large used for trivial 2-word boolean classification (3.8s LLM delay).",
+    "details": {
+      "current_model": "mistral-large-latest",
+      "recommended_model": "mistral-small-latest or ministral-8b",
+      "latency_reduction_potential_pct": 75
+    },
+    "remediation_applied": "Added missing state preservation attributes (result_summary, arguments, final_result) to the handoff span to ensure the downstream agent receives full context."
+  },
+  {
+    "scenario_name": "Unconstrained Generation Drag",
+    "latency_type": "UNCONSTRAINED_GEN_DRAG",
+    "latency_type_explanation": "The LLM prompt lacks output constraints, causing the model to over-generate verbose responses for simple tasks.",
+    "execution_id": "lat-unconstrained-df868d46",
+    "trace_id": "3ec16b2c459ba5dfefc9615d8324316c",
+    "total_duration_ms": 6773.03,
+    "status": "SUCCESS",
+    "step_count": 3,
+    "summary": "Unconstrained 1,420 token generation caused 4.5s generation drag.",
+    "details": {
+      "completion_tokens": 1420,
+      "recommended_action": "Set max_tokens=150 and enforce structured Pydantic schema"
+    },
+    "remediation_applied": "Injected a strict temperature=0.1 constraint and robust try-catch blocks/type-safe access for mock serialization failures."
+  },
+  {
+    "scenario_name": "Sequential I/O Waterfall",
+    "latency_type": "SEQUENTIAL_IO_WATERFALL",
+    "latency_type_explanation": "Executing multiple independent network/database tool calls one after the other in sequence, rather than parallelizing them.",
+    "execution_id": "lat-waterfall-4bd660fd",
+    "trace_id": "4677a1dfe9f71c0229ab4f32f93e57cd",
+    "total_duration_ms": 4921.3,
+    "status": "SUCCESS",
+    "step_count": 2,
+    "summary": "4 sequential network calls caused 3.4s I/O delay; parallelization would reduce to ~0.9s.",
+    "details": {
+      "sequential_calls": 4,
+      "cumulative_io_s": 3.4,
+      "parallel_potential_s": 0.9,
+      "recommended_action": "Use asyncio.gather() or batch HTTP endpoint"
+    },
+    "remediation_applied": "Replaced sequential execution with asyncio.gather() to run tool calls in parallel (reducing I/O delay to ~0.9s) and explicitly passed the state."
+  },
+  {
+    "scenario_name": "Uncached Repeated I/O Lookup",
+    "latency_type": "UNCACHED_REPEATED_IO",
+    "latency_type_explanation": "Multiple agents making the exact same remote API call for identical static data across the handoff chain, instead of caching the first result.",
+    "execution_id": "lat-uncached-d8d3456b",
+    "trace_id": "9775c461157ffa632b4448dd1aa7c399",
+    "total_duration_ms": 5693.0,
+    "status": "SUCCESS",
+    "step_count": 2,
+    "summary": "Duplicate remote FX queries (2x 1.6s) with identical arguments; caching would eliminate 1.6s.",
+    "details": {
+      "duplicate_tool": "fetch_live_fx_rates",
+      "cache_savings_potential_s": 1.6,
+      "recommended_action": "Add TTL cache / Redis decorator to fetch_live_fx_rates"
+    },
+    "remediation_applied": "Added comprehensive, early type-checking and numeric range bounds to ensure malformed or unexpected data triggers a FAILED status immediately."
+  },
+  {
+    "scenario_name": "Heavy Vision Payload I/O",
+    "latency_type": "HEAVY_VISION_PAYLOAD_IO",
+    "latency_type_explanation": "Transmitting raw, uncompressed heavy images to the vision model instead of downscaling them first, causing network transfer delays.",
+    "execution_id": "lat-vision-io-f24e9448",
+    "trace_id": "acf42ad637ae1606ca62d356cef29170",
+    "total_duration_ms": 6653.82,
+    "status": "SUCCESS",
+    "step_count": 3,
+    "summary": "25.4MB uncompressed TIFF image transfer caused 4.2s vision I/O latency; downscaling saves ~3.8s.",
+    "details": {
+      "raw_size_mb": 25.4,
+      "transfer_delay_s": 4.2,
+      "recommended_action": "Downscale to 1024px WebP to reduce payload by 98%"
+    }
+  }
+]

@@ -1,0 +1,126 @@
+theme = "ansi-dark"
+active_model = "mistral-medium-3-5"
+enable_update_checks = false
+enable_auto_update = false
+enable_telemetry = false
+disable_welcome_banner_animation = true
+
+[[providers]]
+name = "mistral"
+api_base = "https://api.f418c72b5f65.dc.mistral.ai/v1"
+api_key_env_var = "MISTRAL_API_KEY"
+api_style = "mistral"
+backend = "mistral"
+reasoning_field_name = "reasoning_content"
+project_id = ""
+region = ""
+
+[[models]]
+name = "mistral-medium-3-5"
+provider = "mistral"
+alias = "mistral-medium-3-5"
+temperature = 0.2
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000
+
+[[models]]
+name = "mistral-medium-3-5"
+provider = "mistral"
+alias = "mistral-medium-3.5"
+temperature = 0.2
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000
+
+[[models]]
+name = "mistral-medium-latest"
+provider = "mistral"
+alias = "mistral-medium-latest"
+temperature = 0.2
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000
+
+[[models]]
+name = "codestral-2508"
+provider = "mistral"
+alias = "codestral"
+temperature = 0.2
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = false
+auto_compact_threshold = 200000
+
+[[models]]
+name = "codestral-2508"
+provider = "mistral"
+alias = "codestral-2508"
+temperature = 0.2
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = false
+auto_compact_threshold = 200000
+
+[[models]]
+name = "codestral-small-latest"
+provider = "mistral"
+alias = "codestral-small-latest"
+temperature = 0.2
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = false
+auto_compact_threshold = 200000
+
+[[models]]
+name = "mistral-large-latest"
+provider = "mistral"
+alias = "mistral-large"
+temperature = 0.3
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000
+
+[[models]]
+name = "mistral-large-latest"
+provider = "mistral"
+alias = "mistral-large-latest"
+temperature = 0.3
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000
+
+[[models]]
+name = "mistral-small-latest"
+provider = "mistral"
+alias = "mistral-small"
+temperature = 0.3
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000
+
+[[models]]
+name = "mistral-small-latest"
+provider = "mistral"
+alias = "mistral-small-latest"
+temperature = 0.3
+input_price = 0.0
+output_price = 0.0
+thinking = "off"
+supports_images = true
+auto_compact_threshold = 200000

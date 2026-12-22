@@ -1,0 +1,347 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-elevated: var(--elevated);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-grid: var(--chart-grid);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Legacy surface / series names, kept as aliases of the tokens above. */
+  --color-shell: var(--shell);
+  --color-panel: var(--panel);
+  --color-cyan-pop: var(--pop-cyan);
+  --color-violet-pop: var(--pop-violet);
+  --color-lime-pop: var(--pop-lime);
+  --color-amber-pop: var(--pop-amber);
+  --color-pink-pop: var(--pop-pink);
+  --color-slate-pop: var(--pop-slate);
+}
+
+/* Light theme */
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.982 0.004 286);
+  --foreground: oklch(0.2 0.025 275);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.025 275);
+  --elevated: oklch(1 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.025 275);
+  --primary: oklch(0.54 0.23 293);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.012 290);
+  --secondary-foreground: oklch(0.3 0.08 293);
+  --muted: oklch(0.96 0.006 286);
+  --muted-foreground: oklch(0.47 0.025 270);
+  --subtle: oklch(0.58 0.02 270);
+  --accent: oklch(0.95 0.025 293);
+  --accent-foreground: oklch(0.38 0.17 293);
+  --destructive: oklch(0.58 0.21 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.6 0.14 162);
+  --warning: oklch(0.68 0.15 70);
+  --info: oklch(0.56 0.17 255);
+  --border: oklch(0.91 0.008 286);
+  --input: oklch(0.91 0.008 286);
+  --ring: oklch(0.54 0.23 293);
+  --chart-1: oklch(0.54 0.23 293);
+  --chart-2: oklch(0.6 0.14 175);
+  --chart-3: oklch(0.6 0.17 255);
+  --chart-4: oklch(0.7 0.15 70);
+  --chart-5: oklch(0.62 0.2 350);
+  --chart-grid: oklch(0.92 0.006 286);
+  --sidebar: oklch(0.97 0.006 286);
+  --sidebar-foreground: oklch(0.32 0.025 275);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.93 0.03 293);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: oklch(0.91 0.008 286);
+  --sidebar-ring: var(--ring);
+  --glass: oklch(1 0 0 / 0.72);
+
+  /* Legacy aliases: pages reference these names; they resolve to the tokens above. */
+  --shell: var(--background);
+  --panel: var(--card);
+  --panel-elevated: var(--elevated);
+  --pop-violet: var(--chart-1);
+  --pop-cyan: var(--info);
+  --pop-lime: var(--success);
+  --pop-amber: var(--warning);
+  --pop-pink: var(--destructive);
+  --pop-slate: var(--subtle);
+}
+
+/* Dark theme (default) — Midnight & Violet */
+.dark {
+  --background: oklch(0.152 0.014 275);
+  --foreground: oklch(0.962 0.008 275);
+  --card: oklch(0.21 0.026 273);
+  --card-foreground: oklch(0.962 0.008 275);
+  --elevated: oklch(0.243 0.03 273);
+  --popover: oklch(0.243 0.03 273);
+  --popover-foreground: oklch(0.962 0.008 275);
+  --primary: oklch(0.606 0.219 293);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.243 0.03 273);
+  --secondary-foreground: oklch(0.962 0.008 275);
+  --muted: oklch(0.243 0.03 273);
+  --muted-foreground: oklch(0.73 0.025 270);
+  --subtle: oklch(0.59 0.03 268);
+  --accent: oklch(0.3 0.08 293);
+  --accent-foreground: oklch(0.81 0.11 293);
+  --destructive: oklch(0.71 0.166 22);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.79 0.15 162);
+  --warning: oklch(0.84 0.16 84);
+  --info: oklch(0.71 0.14 255);
+  --border: oklch(0.3 0.03 273);
+  --input: oklch(0.3 0.03 273);
+  --ring: oklch(0.606 0.219 293);
+  --chart-1: oklch(0.7 0.17 293);
+  --chart-2: oklch(0.77 0.13 175);
+  --chart-3: oklch(0.71 0.14 255);
+  --chart-4: oklch(0.82 0.14 80);
+  --chart-5: oklch(0.72 0.17 350);
+  --chart-grid: oklch(0.27 0.025 273);
+  --sidebar: oklch(0.18 0.02 273);
+  --sidebar-foreground: oklch(0.73 0.025 270);
+  --sidebar-accent: oklch(0.27 0.06 293);
+  --sidebar-border: oklch(0.26 0.025 273);
+  --glass: oklch(0.243 0.03 273 / 0.7);
+}
+
+@utility glass {
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .font-mono,
+  code,
+  pre,
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 8px;
+  }
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+@keyframes row-flash {
+  from {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@utility animate-live-pulse {
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+@utility animate-row-flash {
+  animation: row-flash 1.2s ease-out;
+}
+
+/*
+ * Anomalies → Map → Scatter (SpatialScatterPlot): SVG and panel colours per theme.
+ * The dark values are the plot's original design; light ones follow the light palette.
+ */
+:root {
+  --sc-surface: var(--card);
+  --sc-inset: var(--muted);
+  --sc-grid: oklch(0.2 0.025 275 / 0.08);
+  --sc-grid-strong: oklch(0.2 0.025 275 / 0.12);
+  --sc-ring: oklch(0.2 0.025 275 / 0.06);
+  --sc-axis: oklch(0.2 0.025 275 / 0.22);
+  --sc-tick: var(--subtle);
+  --sc-axis-label: var(--muted-foreground);
+  --sc-pca-label: var(--subtle);
+  --sc-overlay: oklch(1 0 0 / 0.92);
+  --sc-overlay-soft: oklch(1 0 0 / 0.85);
+  --sc-overlay-border: var(--border);
+  --sc-legend-text: var(--muted-foreground);
+  --sc-size-fill: oklch(0.88 0.01 286);
+  --sc-size-stroke: var(--subtle);
+  --sc-selected: var(--foreground);
+  --sc-hover: #0284c7;
+  --sc-search: #d97706;
+  --sc-p75-line: rgb(217 119 6 / 0.45);
+  --sc-p75-text: rgb(180 83 9 / 0.85);
+  --sc-pill-bg: var(--card);
+  --sc-pill-border: var(--border);
+  /* Cluster colours are mid-tones; label text is darkened on light backgrounds to stay legible. */
+  --sc-label-darken: 35%;
+}
+.dark {
+  --sc-surface: rgb(0 0 0 / 0.4);
+  --sc-inset: rgb(0 0 0 / 0.5);
+  --sc-grid: rgb(255 255 255 / 0.05);
+  --sc-grid-strong: rgb(255 255 255 / 0.07);
+  --sc-ring: rgb(255 255 255 / 0.04);
+  --sc-axis: rgb(255 255 255 / 0.12);
+  --sc-tick: #52525b;
+  --sc-axis-label: #71717a;
+  --sc-pca-label: #3f3f46;
+  --sc-overlay: rgb(9 9 11 / 0.8);
+  --sc-overlay-soft: rgb(9 9 11 / 0.7);
+  --sc-overlay-border: rgb(255 255 255 / 0.07);
+  --sc-legend-text: #a1a1aa;
+  --sc-size-fill: #3f3f46;
+  --sc-size-stroke: #52525b;
+  --sc-selected: #ffffff;
+  --sc-hover: #38bdf8;
+  --sc-search: #fbbf24;
+  --sc-p75-line: rgb(251 191 36 / 0.28);
+  --sc-p75-text: rgb(251 191 36 / 0.55);
+  --sc-pill-bg: rgb(24 24 27 / 0.4);
+  --sc-pill-border: rgb(39 39 42 / 0.8);
+  --sc-label-darken: 0%;
+}
+
+/* Indeterminate loading bar: a short segment sliding across its track. */
+@keyframes fetch-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+@utility animate-fetch-bar {
+  animation: fetch-bar 1.3s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(60%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}

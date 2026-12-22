@@ -1,0 +1,2534 @@
+[
+  {
+    "run_id": "01_support",
+    "workflow": "wf_customer_support_triage",
+    "sent_at": "2026-10-09T10:21:19.838402+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "0e376ce0f61223c4f3b7441ed8e0799c",
+        "execution_id": "support-17a5d7a3",
+        "start_time": "2026-10-09T08:53:14.720447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "af7616437eae5c97dbe350c882429363",
+        "execution_id": "support-f951020e",
+        "start_time": "2026-10-09T08:59:41.775447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "eb0f55a37af5c14b7e96396e7e559156",
+        "execution_id": "support-30c0c96e",
+        "start_time": "2026-10-09T09:06:51.093447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "77144c5e805a01f8b46050165322e5fc",
+        "execution_id": "support-4aa8b8da",
+        "start_time": "2026-10-09T09:10:28.855447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "57ff8b301c821a244794830b14977611",
+        "execution_id": "support-5e85ec17",
+        "start_time": "2026-10-09T09:17:29.656447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "7d77e678e6b3d0660549eb628972c5f2",
+        "execution_id": "support-354c766b",
+        "start_time": "2026-10-09T09:51:43.733447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "024253d2435a4c793af33349cd652337",
+        "execution_id": "support-1e620f6d",
+        "start_time": "2026-10-09T09:53:16.061447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "e83e04aeca3bc9c8b317ed93b11030fc",
+        "execution_id": "support-7357f996",
+        "start_time": "2026-10-09T09:56:19.232447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "12dd118b6857ec86e659d0ceb2704c40",
+        "execution_id": "support-0b526923",
+        "start_time": "2026-10-09T10:03:48.954447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "7671c9cc725a0cbdaaf0ca78828af4b2",
+        "execution_id": "support-4287d3f7",
+        "start_time": "2026-10-09T10:11:29.190447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "3c1d8e078737b5648f20ff06f805df01",
+        "execution_id": "support-6d2bcdef",
+        "start_time": "2026-10-09T10:14:33.891447+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "2292c00575c2ac4e13477bde9f2b5c6e",
+        "execution_id": "support-cd772318",
+        "start_time": "2026-10-09T10:18:00.640447+00:00",
+        "status": "ok",
+        "failure": null
+      }
+    ]
+  },
+  {
+    "run_id": "02_kyc_broken",
+    "workflow": "wf_kyc_onboarding",
+    "sent_at": "2026-10-09T11:10:45.722436+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "bf2b8444e7d5eee0f26ef7ebfa22f74d",
+        "execution_id": "kyc-ecc997e7",
+        "start_time": "2026-10-09T09:44:17.876676+00:00",
+        "status": "error",
+        "failure": "schema_validation"
+      },
+      {
+        "trace_id": "97a65dbe05c5f30fe1fde896cf685d5b",
+        "execution_id": "kyc-ebeea8df",
+        "start_time": "2026-10-09T09:53:10.075676+00:00",
+        "status": "error",
+        "failure": "schema_validation"
+      },
+      {
+        "trace_id": "ae90aa19fb1a8c28ac07275d81e5eb81",
+        "execution_id": "kyc-06b2024b",
+        "start_time": "2026-10-09T10:33:08.346677+00:00",
+        "status": "error",
+        "failure": "schema_validation"
+      },
+      {
+        "trace_id": "09bd801217a5d5cd36fd67e0f1535cd4",
+        "execution_id": "kyc-e8eaa5f4",
+        "start_time": "2026-10-09T10:36:33.599676+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "2e5fbaeeb8731122b01df9bea99affa1",
+        "execution_id": "kyc-302a7879",
+        "start_time": "2026-10-09T10:36:59.783676+00:00",
+        "status": "error",
+        "failure": "schema_validation"
+      },
+      {
+        "trace_id": "230e071b15ab9398c3ae7c2251f5b085",
+        "execution_id": "kyc-619a0f72",
+        "start_time": "2026-10-09T10:38:13.844676+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "06f9347e79009ee62163dd0bff46e18c",
+        "execution_id": "kyc-7a3728aa",
+        "start_time": "2026-10-09T11:01:07.874676+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "1994ec3599898446da3832da73b819a0",
+        "execution_id": "kyc-9f7ceec1",
+        "start_time": "2026-10-09T11:07:54.835676+00:00",
+        "status": "ok",
+        "failure": null
+      }
+    ]
+  },
+  {
+    "run_id": "03_claims",
+    "workflow": "wf_ecommerce_claims",
+    "sent_at": "2026-10-12T07:06:42.318501+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "15ad72eaa6af651c0e30a53ef233cb4c",
+        "execution_id": "claims-ee3812ef",
+        "start_time": "2026-10-12T05:51:44.156698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "c9f68f7be005f8e24ecba996e560a03c",
+        "execution_id": "claims-08316ca5",
+        "start_time": "2026-10-12T05:52:01.588698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "ca1ed55a271f34e0be3bd67707aba98c",
+        "execution_id": "claims-796182b4",
+        "start_time": "2026-10-12T06:01:20.613698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "f0e6f4d72a953ad114e4122b678b36df",
+        "execution_id": "claims-63663592",
+        "start_time": "2026-10-12T06:03:14.592698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "fab0a2e1404beb69ab1ab17835ccdc35",
+        "execution_id": "claims-ea90432d",
+        "start_time": "2026-10-12T06:05:34.673698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "febcf3086d661e5c4033eb9f9aedd1ce",
+        "execution_id": "claims-371e1e94",
+        "start_time": "2026-10-12T06:16:35.214698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "0c88ef8457cf24ed18ae6ee4d4eea4db",
+        "execution_id": "claims-19fc9c75",
+        "start_time": "2026-10-12T06:26:33.925698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "de0dacc68c82723cd0508c449332aa0b",
+        "execution_id": "claims-3b35029b",
+        "start_time": "2026-10-12T06:30:42.097698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "1e110ef07ccdc7b67eb2b91efa03874d",
+        "execution_id": "claims-fe8a2e73",
+        "start_time": "2026-10-12T06:39:48.491698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "9c528d1d3441ffe8d16d4ff6adc4c71f",
+        "execution_id": "claims-9ea9002c",
+        "start_time": "2026-10-12T06:49:54.614698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "ae003f5bc3289f53e07f49407c1c860b",
+        "execution_id": "claims-6ca3eb5e",
+        "start_time": "2026-10-12T06:57:11.798698+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "1611956d88d95846202cadea05591431",
+        "execution_id": "claims-f53ad661",
+        "start_time": "2026-10-12T06:58:41.313698+00:00",
+        "status": "ok",
+        "failure": null
+      }
+    ]
+  },
+  {
+    "run_id": "04_invoice",
+    "workflow": "wf_invoice_reconciliation",
+    "sent_at": "2026-10-12T08:10:12.208337+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "62521e28bb5a4f89198fd98072139dbe",
+        "execution_id": "invoice-4121b421",
+        "start_time": "2026-10-12T06:45:23.566525+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "de43a990c58c11b8f9caf5fc6e20974b",
+        "execution_id": "invoice-012b393e",
+        "start_time": "2026-10-12T06:46:49.029524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "73c20ee287fbbd6402913b0559f90167",
+        "execution_id": "invoice-12cec3df",
+        "start_time": "2026-10-12T06:50:38.394524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "db59f73811d03561567ac2d4b05ce1b4",
+        "execution_id": "invoice-3d447d09",
+        "start_time": "2026-10-12T06:58:43.491524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "793af9f5f3100b6fac16cd00f5d9102f",
+        "execution_id": "invoice-d7831b75",
+        "start_time": "2026-10-12T07:06:36.610524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "ba58d1ed5f3d34caa1853b91968c0327",
+        "execution_id": "invoice-b0c68577",
+        "start_time": "2026-10-12T07:11:53.657524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "ce0433371b03e7ab2c3d72906bb9217e",
+        "execution_id": "invoice-87b2fc92",
+        "start_time": "2026-10-12T07:33:09.826524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "229d9c21156c4f8834954d64d083ea24",
+        "execution_id": "invoice-52ca343a",
+        "start_time": "2026-10-12T07:48:53.427524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "d0dc2119c43ba2c8429fae8a9ba4b899",
+        "execution_id": "invoice-2477a790",
+        "start_time": "2026-10-12T07:53:46.252524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "d45dd35b7e0b3d2bcfee2773d108bdfd",
+        "execution_id": "invoice-05c1a400",
+        "start_time": "2026-10-12T07:57:37.920524+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "784ebe13be635493cb7e1c2ec275c183",
+        "execution_id": "invoice-29270285",
+        "start_time": "2026-10-12T08:02:32.082524+00:00",
+        "status": "ok",
+        "failure": null
+      }
+    ]
+  },
+  {
+    "run_id": "05_support",
+    "workflow": "wf_customer_support_triage",
+    "sent_at": "2026-10-12T10:29:21.290294+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "4e4bb9469cc8ca8701f54ecf3ef29c8c",
+        "execution_id": "support-5d605a50",
+        "start_time": "2026-10-12T09:00:34.606126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "c2d8edfacbbc04dc6cfae68b14463c34",
+        "execution_id": "support-c7f9afcc",
+        "start_time": "2026-10-12T09:03:47.487126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "81279eb724eac8b7a67abc7c1c2fa037",
+        "execution_id": "support-7dc9e234",
+        "start_time": "2026-10-12T09:09:24.498126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "b6cb2b6e0231d339ca578ec8cc4559b0",
+        "execution_id": "support-79a15420",
+        "start_time": "2026-10-12T09:34:14.018126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "7cf197dd3a80313f777b4f4ae6f5dab9",
+        "execution_id": "support-2c5b5947",
+        "start_time": "2026-10-12T09:41:12.155126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "223e204bcf23fda76f0ad418ed50502a",
+        "execution_id": "support-2ac50e29",
+        "start_time": "2026-10-12T09:44:03.828126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "9e041a677ecb19179756435d37a5e3e7",
+        "execution_id": "support-529eb040",
+        "start_time": "2026-10-12T09:45:22.476126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "b11c14b24f3bf2c15cc2185f46a8316a",
+        "execution_id": "support-366213ed",
+        "start_time": "2026-10-12T09:57:40.998126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "4aba990ba0233e53ad974724166d50b7",
+        "execution_id": "support-60f79034",
+        "start_time": "2026-10-12T09:57:48.104126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "6c13eea69ecc7843013e8ccfb5a7c4bf",
+        "execution_id": "support-ed0182ab",
+        "start_time": "2026-10-12T09:59:08.415126+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "3064c877d4f9d5f3aa376011d001b3c6",
+        "execution_id": "support-0539d9b1",
+        "start_time": "2026-10-12T10:07:13.509126+00:00",
+        "status": "ok",
+        "failure": null
+      }
+    ]
+  },
+  {
+    "run_id": "06_support",
+    "workflow": "wf_customer_support_triage",
+    "sent_at": "2026-10-13T06:13:37.629874+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "23f3ae39784812894adbc86b6b16cb67",
+        "execution_id": "support-853b934d",
+        "start_time": "2026-10-13T04:44:51.637200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "7ca8c64a39b4665858e752adba1ae179",
+        "execution_id": "support-bac3298e",
+        "start_time": "2026-10-13T04:49:08.901200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "e3716690778b9039127a66d92618dd30",
+        "execution_id": "support-78b3b039",
+        "start_time": "2026-10-13T04:50:38.033200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "be76330459496bc5836c693c2979d7a8",
+        "execution_id": "support-cdc7bb2b",
+        "start_time": "2026-10-13T04:52:34.939200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "c7beab31fa0fbb43588633f887f1c570",
+        "execution_id": "support-fa72b1b0",
+        "start_time": "2026-10-13T05:05:00.395200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "1a548e4603384d78ac86ea5741c30b42",
+        "execution_id": "support-cd2584d1",
+        "start_time": "2026-10-13T05:08:15.936200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "3f329def771db6304c3870a7c5537016",
+        "execution_id": "support-b287190c",
+        "start_time": "2026-10-13T05:11:55.291200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "b13c9d5545be968cc29f4bbb25d5e0ba",
+        "execution_id": "support-9bcea2a8",
+        "start_time": "2026-10-13T05:34:45.334200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "dd24fa6309dc64f43a4a61c2ab0b239d",
+        "execution_id": "support-fdbdcd2a",
+        "start_time": "2026-10-13T05:36:09.041200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "6014ed00ad5f257c2e96d13b91732265",
+        "execution_id": "support-f9668846",
+        "start_time": "2026-10-13T05:59:31.320200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "2410172ad1f4f8d100df9d34c00b4560",
+        "execution_id": "support-9ea4bd87",
+        "start_time": "2026-10-13T06:01:36.490200+00:00",
+        "status": "ok",
+        "failure": null
+      },
+      {
+        "trace_id": "fdb48f2b416ba9c8a4d6b1ade863bf79",
+        "execution_id": "support-7fcc8bbe",
+        "start_time": "2026-10-13T06:02:57.734200+00:00",
+        "status": "ok",
+        "failure": null
+      }
+    ]
+  },
+  {
+    "run_id": "07_claims",
+    "workflow": "wf_ecommerce_claims",
+    "sent_at": "2026-10-13T06:55:03.573781+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "79c71c22d1547e145a3f66fddb8f7e25",
+        "execution_id": "claims-3821414b",
+        "start_time": "2026-10-13T05:26:26.050019+00:00",
+        "status": "error",
+        "failure": "payment_api_unavailable",
+        "slow": null
+      },
+      {
+        "trace_id": "6b8888cc55515ef87e6d2f22bfdc6a05",
+        "execution_id": "claims-be697ebe",
+        "start_time": "2026-10-13T05:36:36.671019+00:00",
+        "status": "error",
+        "failure": "invalid_tool_arguments",
+        "slow": null
+      },
+      {
+        "trace_id": "df18f6f48e09532a6cb7f521886ffe87",
+        "execution_id": "claims-ea3f99c2",
+        "start_time": "2026-10-13T05:37:29.748019+00:00",
+        "status": "error",
+        "failure": "payment_api_unavailable",
+        "slow": null
+      },
+      {
+        "trace_id": "bff99d452a4587578deff90083b07b16",
+        "execution_id": "claims-cd3f0b19",
+        "start_time": "2026-10-13T05:45:29.200019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "2d11fd0f85242045ed0ff150ad4f7c9f",
+        "execution_id": "claims-e473def0",
+        "start_time": "2026-10-13T05:48:51.553019+00:00",
+        "status": "error",
+        "failure": "tool_timeout",
+        "slow": null
+      },
+      {
+        "trace_id": "8d27c547840784c01385e04e07e1e261",
+        "execution_id": "claims-11524dc3",
+        "start_time": "2026-10-13T05:50:23.544019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "bff0dc7265a907c80fc04e353fcbb5d5",
+        "execution_id": "claims-90b8752f",
+        "start_time": "2026-10-13T05:54:56.310019+00:00",
+        "status": "error",
+        "failure": "tool_timeout",
+        "slow": null
+      },
+      {
+        "trace_id": "8c86757701188c615549e6d7caa8af34",
+        "execution_id": "claims-dd19f433",
+        "start_time": "2026-10-13T05:55:09.749019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "dd5a90433611ca80ac50cc88fb0e95f5",
+        "execution_id": "claims-351fbbfd",
+        "start_time": "2026-10-13T05:55:11.226019+00:00",
+        "status": "error",
+        "failure": "tool_timeout",
+        "slow": null
+      },
+      {
+        "trace_id": "560a1e38e93a3fbfa49e268705c10804",
+        "execution_id": "claims-c9c5bc12",
+        "start_time": "2026-10-13T05:58:06.759018+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_inventory_lookup"
+      },
+      {
+        "trace_id": "bc9d941b35eee28d3519cd43e1285c8b",
+        "execution_id": "claims-689e1938",
+        "start_time": "2026-10-13T06:00:15.082019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "ec0b5aa4500ebb48db76a0b44894ee6e",
+        "execution_id": "claims-73378a45",
+        "start_time": "2026-10-13T06:02:33.836019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "d108183118c5c9f8459c412d24f6e970",
+        "execution_id": "claims-6c07cdce",
+        "start_time": "2026-10-13T06:09:23.164019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "789790a51bca8810215f977848b5b8d3",
+        "execution_id": "claims-138354ef",
+        "start_time": "2026-10-13T06:19:59.331018+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "d569cc2e6a2b7ffdb138d3c1ec8adefb",
+        "execution_id": "claims-f20cdc7c",
+        "start_time": "2026-10-13T06:20:46.340019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "3bc6c3d322399200705f722b603723f5",
+        "execution_id": "claims-d1e62fb5",
+        "start_time": "2026-10-13T06:22:30.618019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "3478c2d2659659142ce95f23317bfed7",
+        "execution_id": "claims-5343ca32",
+        "start_time": "2026-10-13T06:26:16.278018+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "de14929090cc4e534f8f25bc4aea9779",
+        "execution_id": "claims-1767a9f2",
+        "start_time": "2026-10-13T06:35:19.475019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "29150eb4f08499f31825dc96b2767e9a",
+        "execution_id": "claims-4b872432",
+        "start_time": "2026-10-13T06:41:43.599019+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "08_kyc_improving",
+    "workflow": "wf_kyc_onboarding",
+    "sent_at": "2026-10-13T09:58:07.777483+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "10969613efbda793cb41f55ab3175578",
+        "execution_id": "kyc-3918d3cf",
+        "start_time": "2026-10-13T08:36:05.943399+00:00",
+        "status": "error",
+        "failure": "schema_validation",
+        "slow": null
+      },
+      {
+        "trace_id": "864a56c3f217720611b9e70c56aa22d2",
+        "execution_id": "kyc-7c0fae56",
+        "start_time": "2026-10-13T08:48:56.342399+00:00",
+        "status": "error",
+        "failure": "schema_validation",
+        "slow": null
+      },
+      {
+        "trace_id": "d685def6e97e37ab032dcfe1945003f5",
+        "execution_id": "kyc-1d548380",
+        "start_time": "2026-10-13T08:55:55.105399+00:00",
+        "status": "error",
+        "failure": "sanctions_api_auth",
+        "slow": null
+      },
+      {
+        "trace_id": "818e1984a30fac087bab6f87822f2321",
+        "execution_id": "kyc-89d6f102",
+        "start_time": "2026-10-13T09:02:00.749399+00:00",
+        "status": "error",
+        "failure": "schema_validation",
+        "slow": null
+      },
+      {
+        "trace_id": "d4f8d23d37436fcfab88ebc231b7f742",
+        "execution_id": "kyc-fb5e4787",
+        "start_time": "2026-10-13T09:07:11.993399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "b86050143bc62cf1082b330621e3c71e",
+        "execution_id": "kyc-031eb10d",
+        "start_time": "2026-10-13T09:07:24.974399+00:00",
+        "status": "error",
+        "failure": "schema_validation",
+        "slow": null
+      },
+      {
+        "trace_id": "7b59c4929a3355b2d8a3e734aac7fdc5",
+        "execution_id": "kyc-cc2a4f83",
+        "start_time": "2026-10-13T09:15:41.915399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "a58f1a46a802c6ee06ff3201aea4f867",
+        "execution_id": "kyc-054103f1",
+        "start_time": "2026-10-13T09:18:02.682399+00:00",
+        "status": "error",
+        "failure": "sanctions_api_auth",
+        "slow": null
+      },
+      {
+        "trace_id": "ca8d5dc846e973b9fecef03046655ba8",
+        "execution_id": "kyc-a3b941d6",
+        "start_time": "2026-10-13T09:18:32.030399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "a3d9b437251dfeb133d8ea0d6afeb894",
+        "execution_id": "kyc-82cea266",
+        "start_time": "2026-10-13T09:20:36.417399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8016d46e777036db510a3d595d2f26b2",
+        "execution_id": "kyc-f3311e71",
+        "start_time": "2026-10-13T09:36:24.323399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "314164d2823133d4cf8628a9cc37696d",
+        "execution_id": "kyc-b7c6e161",
+        "start_time": "2026-10-13T09:37:15.645399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8778addc3ab5e27263346005845acd31",
+        "execution_id": "kyc-23be341d",
+        "start_time": "2026-10-13T09:41:58.993399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "7db30689448473a5d4419f39438797e7",
+        "execution_id": "kyc-649d0c99",
+        "start_time": "2026-10-13T09:44:11.883399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "140a56cc2efaa653d1be0605c6bfc79d",
+        "execution_id": "kyc-5521d7e6",
+        "start_time": "2026-10-13T09:55:24.666399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "df342a559f819b749d691549b7daf3c8",
+        "execution_id": "kyc-215b4be4",
+        "start_time": "2026-10-13T09:55:35.114399+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "09_loan_healthy",
+    "workflow": "wf_loan_underwriting",
+    "sent_at": "2026-10-14T09:24:22.539510+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "cef488fb166c9e768127a9ff98b59e5b",
+        "execution_id": "loan-c3acef67",
+        "start_time": "2026-10-14T07:57:29.968294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f900f8e7c5ed767bf088989e33b44cac",
+        "execution_id": "loan-54c9083e",
+        "start_time": "2026-10-14T08:04:06.852294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "a8f27c3032f66b0676815cedbdb614a4",
+        "execution_id": "loan-7577c71b",
+        "start_time": "2026-10-14T08:05:21.177294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "0082c3e4fc767442f586a11252db38b9",
+        "execution_id": "loan-7c431470",
+        "start_time": "2026-10-14T08:22:16.618294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "92a04277de73d9984ecca11037c06171",
+        "execution_id": "loan-79fbc306",
+        "start_time": "2026-10-14T08:30:36.675294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_bureau_report"
+      },
+      {
+        "trace_id": "98286c39f4b241bb801e40584b3ab198",
+        "execution_id": "loan-8c51532d",
+        "start_time": "2026-10-14T08:42:18.395294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "1c7c26c22c125490b98a5f54f7b6c4fa",
+        "execution_id": "loan-9d21db46",
+        "start_time": "2026-10-14T08:51:05.809294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "6e2448a197928b25af7e31138fcbde32",
+        "execution_id": "loan-0a6fe7b8",
+        "start_time": "2026-10-14T08:53:11.518294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "7cbd886262f36a6245b9f9daccfcc6d4",
+        "execution_id": "loan-09fde1b4",
+        "start_time": "2026-10-14T08:53:57.202293+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "6a1834a7cce141d4ded0506e91a9a08f",
+        "execution_id": "loan-61dd37e7",
+        "start_time": "2026-10-14T08:58:13.435294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "3f6a688e0d4f96d8024e9c82546456e9",
+        "execution_id": "loan-6f0f3449",
+        "start_time": "2026-10-14T09:00:31.077294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "5450513f5658c886aedd90586f74c7ef",
+        "execution_id": "loan-5df6837a",
+        "start_time": "2026-10-14T09:05:11.375294+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "10_support",
+    "workflow": "wf_customer_support_triage",
+    "sent_at": "2026-10-14T10:00:00.912426+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "09b42e463f03bc5fa4646caf7c8fc836",
+        "execution_id": "support-1617a900",
+        "start_time": "2026-10-14T08:58:17.761225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "95c029aed4f21f7d0801fb4a27ec6e54",
+        "execution_id": "support-67d93bea",
+        "start_time": "2026-10-14T08:59:29.005225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "2c2b5a90e498ec317a7e43c2981177a3",
+        "execution_id": "support-eb51b8cd",
+        "start_time": "2026-10-14T09:03:25.767225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "9435cc61613f4285519ff6a527db56fc",
+        "execution_id": "support-6d0ddd45",
+        "start_time": "2026-10-14T09:11:05.267225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_generation"
+      },
+      {
+        "trace_id": "761e5b23e3f9350ab48a06b25ceb9c23",
+        "execution_id": "support-fd83a207",
+        "start_time": "2026-10-14T09:16:16.021225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "38d0fd8912c059ec1613bf96063644a5",
+        "execution_id": "support-36ec014b",
+        "start_time": "2026-10-14T09:20:15.665225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "dc6fc0bf0014a74fdd6ae7f5216cdf4e",
+        "execution_id": "support-8c9c0ab5",
+        "start_time": "2026-10-14T09:23:15.991225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8df65365c20967b19cd2d3effe24e44d",
+        "execution_id": "support-0d94b331",
+        "start_time": "2026-10-14T09:25:00.402225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "c5f26d110e941ba88a8f4fdeeb54aa0e",
+        "execution_id": "support-f1aec7ac",
+        "start_time": "2026-10-14T09:25:19.848225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "88cc119fa0bd4a0080155972728251cb",
+        "execution_id": "support-e0c7ea0a",
+        "start_time": "2026-10-14T09:51:15.915225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "4f3f7cb52a9316dff069d4f3b29ad482",
+        "execution_id": "support-4be2b60a",
+        "start_time": "2026-10-14T09:56:06.858225+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "11_invoice",
+    "workflow": "wf_invoice_reconciliation",
+    "sent_at": "2026-10-14T10:33:15.386354+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "66e856e3c1e6001ab357dbd4c827ccfd",
+        "execution_id": "invoice-181aedad",
+        "start_time": "2026-10-14T09:10:22.132171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "0cbed5ff931006218566549b4fa2dd9c",
+        "execution_id": "invoice-1df1989f",
+        "start_time": "2026-10-14T09:13:54.352171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "749ae19c7a9628b40a768f6f92b8a62d",
+        "execution_id": "invoice-b3c4ea3a",
+        "start_time": "2026-10-14T09:18:27.761171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "c6699311146698e8714f3050faf3c143",
+        "execution_id": "invoice-da932be0",
+        "start_time": "2026-10-14T09:36:18.125171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "375233a8eff9ce4366f06852c2e4f5b6",
+        "execution_id": "invoice-26a651f0",
+        "start_time": "2026-10-14T09:58:48.803171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "dd18e9ff62c0e775f8de1d496d790ab8",
+        "execution_id": "invoice-6ef9594b",
+        "start_time": "2026-10-14T10:11:11.238171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "abe8f4746777e91dc06381306f76a159",
+        "execution_id": "invoice-798b801f",
+        "start_time": "2026-10-14T10:13:08.835171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_ocr"
+      },
+      {
+        "trace_id": "fc5620081061d068512adc3472e93977",
+        "execution_id": "invoice-c050501d",
+        "start_time": "2026-10-14T10:15:13.828171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "22d55d706fb6dbcbb700fc737fc8e1e8",
+        "execution_id": "invoice-7b8cb1ea",
+        "start_time": "2026-10-14T10:18:46.734171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "160d1e51e11bbbbdb8636714d65eaa11",
+        "execution_id": "invoice-c0ab0e84",
+        "start_time": "2026-10-14T10:20:32.118171+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "12_claims",
+    "workflow": "wf_ecommerce_claims",
+    "sent_at": "2026-10-15T06:32:27.402849+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "bd67ce21f3fa07c00dbfe2ee75fc9402",
+        "execution_id": "claims-3e31313c",
+        "start_time": "2026-10-15T05:02:52.471388+00:00",
+        "status": "error",
+        "failure": "invalid_tool_arguments",
+        "slow": null
+      },
+      {
+        "trace_id": "19baf90b54231bb73f1d4ea7b84e5eaa",
+        "execution_id": "claims-b4469607",
+        "start_time": "2026-10-15T05:07:28.344388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "e5511c01ca4133730165c7e5163d80ed",
+        "execution_id": "claims-2ed18ed9",
+        "start_time": "2026-10-15T05:07:45.639388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "74ee6d19d0482edb69a6e4067dabb056",
+        "execution_id": "claims-a000c035",
+        "start_time": "2026-10-15T05:14:14.118388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f779f0bac0f9e3bdf5bd0b74f636697a",
+        "execution_id": "claims-3834e4ce",
+        "start_time": "2026-10-15T05:16:56.630388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "26b193a47758868f8a8c0e47a33a5cff",
+        "execution_id": "claims-551b719d",
+        "start_time": "2026-10-15T05:36:59.513388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_inventory_lookup"
+      },
+      {
+        "trace_id": "899590fa4363efa9b3d5d532570c0026",
+        "execution_id": "claims-e69f8966",
+        "start_time": "2026-10-15T05:42:49.746388+00:00",
+        "status": "error",
+        "failure": "invalid_tool_arguments",
+        "slow": null
+      },
+      {
+        "trace_id": "e821fb0f73d312524167949cefa2359c",
+        "execution_id": "claims-d5072368",
+        "start_time": "2026-10-15T05:43:28.392388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "0479f40bb730b6e98b1dc4b418fc60a1",
+        "execution_id": "claims-bd9bfe41",
+        "start_time": "2026-10-15T05:50:54.841388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "0651b82a6edea92e250120a6808164f0",
+        "execution_id": "claims-ac87ffba",
+        "start_time": "2026-10-15T05:51:01.422388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "e4ffa03ad359c061a16f419aa34f5dc4",
+        "execution_id": "claims-85531ef8",
+        "start_time": "2026-10-15T05:55:59.970388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "605cae0dddca0ad450abe1b2d01c4265",
+        "execution_id": "claims-ebfccd5e",
+        "start_time": "2026-10-15T05:56:26.611388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "690d04c5eef8e595f0f8f4895f7dd18a",
+        "execution_id": "claims-58ba231f",
+        "start_time": "2026-10-15T05:57:10.819388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "64e59c27aaba1cea2a5937d0699cdd75",
+        "execution_id": "claims-61c44ebd",
+        "start_time": "2026-10-15T06:05:50.142388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "364371839d33588612f7a8547f429aad",
+        "execution_id": "claims-bbe22655",
+        "start_time": "2026-10-15T06:11:34.066388+00:00",
+        "status": "error",
+        "failure": "payment_api_unavailable",
+        "slow": null
+      },
+      {
+        "trace_id": "607cc8f6cb8f0f9f58216888b21d1839",
+        "execution_id": "claims-7c0a0d32",
+        "start_time": "2026-10-15T06:16:29.756388+00:00",
+        "status": "error",
+        "failure": "tool_timeout",
+        "slow": null
+      },
+      {
+        "trace_id": "532f3bea23509e80e8469b14f4deded0",
+        "execution_id": "claims-77a55cce",
+        "start_time": "2026-10-15T06:22:33.081388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "2143fb9357110b4d6095d980b0fd1363",
+        "execution_id": "claims-d7eb6325",
+        "start_time": "2026-10-15T06:29:31.315388+00:00",
+        "status": "error",
+        "failure": "tool_timeout",
+        "slow": null
+      },
+      {
+        "trace_id": "c0aec137b301d0984823c5d6d5388895",
+        "execution_id": "claims-f0d47810",
+        "start_time": "2026-10-15T06:31:04.417388+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "13_docext_failing",
+    "workflow": "wf_document_extraction",
+    "sent_at": "2026-10-15T08:15:23.484208+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "8e4e6833d452c60048e042d633d3dd62",
+        "execution_id": "docext-3852a5d8",
+        "start_time": "2026-10-15T06:52:32.306973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "5d6a1ab4c1c1ba9e52a3819cb58c9541",
+        "execution_id": "docext-15f8a6d8",
+        "start_time": "2026-10-15T06:56:14.982973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "61a6a873dd3771d227a972795299f2d7",
+        "execution_id": "docext-cf4cb21f",
+        "start_time": "2026-10-15T07:05:21.174973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "bf222251369a4373e33ea62188b9195e",
+        "execution_id": "docext-6ce0056c",
+        "start_time": "2026-10-15T07:05:57.980973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "2140a68c1c6b26cd5316bdcbfc4c609a",
+        "execution_id": "docext-8f92db06",
+        "start_time": "2026-10-15T07:07:29.404973+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "6bd9696f9b224807c13ad0af62255bed",
+        "execution_id": "docext-4c557829",
+        "start_time": "2026-10-15T07:07:50.974973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "763c8dda87d647b3c7cea117c43a23d1",
+        "execution_id": "docext-3eca5aad",
+        "start_time": "2026-10-15T07:10:40.939973+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "1cfa5bb13d21b48db6db0c40dedfb372",
+        "execution_id": "docext-91269d83",
+        "start_time": "2026-10-15T07:11:06.612973+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "6f67f5594ed967950fb420f159aab77e",
+        "execution_id": "docext-8718acf5",
+        "start_time": "2026-10-15T07:13:04.636973+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "78c06f6336eaf7e9a2e5fa8104586259",
+        "execution_id": "docext-2ecfe8de",
+        "start_time": "2026-10-15T07:13:26.944973+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "e2ac61e428d5a33f296df1a25d3064f9",
+        "execution_id": "docext-03017814",
+        "start_time": "2026-10-15T07:15:36.545974+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "814317fb60f10e0cafcf11c73855e90d",
+        "execution_id": "docext-d7a4ae0f",
+        "start_time": "2026-10-15T07:24:50.139973+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "8c024330b465bb8359bb0c2c625a64d0",
+        "execution_id": "docext-a282914d",
+        "start_time": "2026-10-15T07:25:21.132973+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "1b4a6538e565de42cdf662eaa6ec8acb",
+        "execution_id": "docext-66a85fdc",
+        "start_time": "2026-10-15T07:25:52.491973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "aab7898f3ef2c7b76a0f19786f758811",
+        "execution_id": "docext-591616a0",
+        "start_time": "2026-10-15T07:35:35.880973+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "4171a8f3de54720753033408753dd888",
+        "execution_id": "docext-f0cd4f9e",
+        "start_time": "2026-10-15T07:36:51.990973+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "82b2cb873755816ef14965a00f5e36b9",
+        "execution_id": "docext-ec2cbaf3",
+        "start_time": "2026-10-15T07:42:09.006974+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "494a7941fcfee704166c37949f44b527",
+        "execution_id": "docext-2c61c9a8",
+        "start_time": "2026-10-15T07:44:55.383973+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "272f0572b59c9efd3785cc0991e7a37a",
+        "execution_id": "docext-3f1b2608",
+        "start_time": "2026-10-15T07:50:19.437973+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "6688d185071776dd18a28f1ad6fe3786",
+        "execution_id": "docext-e4fde148",
+        "start_time": "2026-10-15T08:03:01.176973+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "b01dcd4aa85ab4d59ba9169c1fd87afa",
+        "execution_id": "docext-8cb011e6",
+        "start_time": "2026-10-15T08:05:43.085974+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "c2b4fbedc57f5a48dc31e9d8e9a0fb2e",
+        "execution_id": "docext-afbdf288",
+        "start_time": "2026-10-15T08:07:01.036973+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "14_support",
+    "workflow": "wf_customer_support_triage",
+    "sent_at": "2026-10-15T09:45:33.197272+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "0379dcdf2c6fe2669d55d93866b3536a",
+        "execution_id": "support-c0ba9426",
+        "start_time": "2026-10-15T08:15:34.071263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "e3aa3b6967fcb62840d34073339da670",
+        "execution_id": "support-986acd92",
+        "start_time": "2026-10-15T08:19:39.848263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "12536a513f6a680ecda87072d07d6575",
+        "execution_id": "support-a8b96522",
+        "start_time": "2026-10-15T08:37:09.056263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "38bc5d311bded98615303085779ee2ac",
+        "execution_id": "support-64836e40",
+        "start_time": "2026-10-15T08:52:01.634263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "6ec01c4472b656d4adeb6b7a5121ed7a",
+        "execution_id": "support-2fafdc38",
+        "start_time": "2026-10-15T08:53:21.646263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "148e9f606ce306acc4ca4177313e033a",
+        "execution_id": "support-45db9540",
+        "start_time": "2026-10-15T08:54:22.141263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "cd453198547608f9874dd38cbba1ea99",
+        "execution_id": "support-428ee60a",
+        "start_time": "2026-10-15T08:59:59.085263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "bf7df55b233c930979207c20414e6574",
+        "execution_id": "support-09661201",
+        "start_time": "2026-10-15T09:00:42.289263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "efba073b76333f7c5c604b28d3c79253",
+        "execution_id": "support-29998ab5",
+        "start_time": "2026-10-15T09:11:43.012263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_generation"
+      },
+      {
+        "trace_id": "adf98eb075901782a45d84ff0875d4bd",
+        "execution_id": "support-5899fe01",
+        "start_time": "2026-10-15T09:41:47.076263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "10f0a01d0630a6b28b14966ee19515de",
+        "execution_id": "support-9979615c",
+        "start_time": "2026-10-15T09:45:16.152263+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "15_kyc_recovered",
+    "workflow": "wf_kyc_onboarding",
+    "sent_at": "2026-10-15T11:15:40.243190+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "9f9b97a34f80699d0fcb71a32fd810fe",
+        "execution_id": "kyc-cb10968c",
+        "start_time": "2026-10-15T09:50:03.765956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "b07a75136cd4fca0006b3bbc6f6fee4a",
+        "execution_id": "kyc-a9622c4e",
+        "start_time": "2026-10-15T09:59:02.245956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "71fad02b2570a9dc8d7a76902bde5363",
+        "execution_id": "kyc-d3a650a7",
+        "start_time": "2026-10-15T10:12:25.408957+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "bfb64f2ee38fb4847fbed0fb308a2bbd",
+        "execution_id": "kyc-c302456d",
+        "start_time": "2026-10-15T10:12:39.876956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "6b32feec7144d76cec17763b9206a05c",
+        "execution_id": "kyc-eb9e54ee",
+        "start_time": "2026-10-15T10:29:03.040956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "5ac9ccc71d4567f5e61d8bb94e60e0ea",
+        "execution_id": "kyc-384cc8c1",
+        "start_time": "2026-10-15T10:30:44.475956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f0459a4d120b42349128191c2f7746de",
+        "execution_id": "kyc-b361dd24",
+        "start_time": "2026-10-15T10:38:27.871956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8f12af08754ba9b88e46940c82c58b32",
+        "execution_id": "kyc-b6ead7fd",
+        "start_time": "2026-10-15T10:51:13.699956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "23a39c3045bc7457911f01bfd9c4a2db",
+        "execution_id": "kyc-62d6c173",
+        "start_time": "2026-10-15T11:01:06.659956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "496b6890399200e69624907faf636b51",
+        "execution_id": "kyc-45d9ac95",
+        "start_time": "2026-10-15T11:02:01.108956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "23ce5ecd1f10d647fe738601637d4630",
+        "execution_id": "kyc-8efd3616",
+        "start_time": "2026-10-15T11:10:29.212956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "a7211856ec2280bf29b3122472cd7890",
+        "execution_id": "kyc-d21647c1",
+        "start_time": "2026-10-15T11:14:33.071956+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "16_invoice",
+    "workflow": "wf_invoice_reconciliation",
+    "sent_at": "2026-10-18T06:48:22.790785+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "b417dd22001615e20127729466563bc7",
+        "execution_id": "invoice-18f465e5",
+        "start_time": "2026-10-18T06:13:34.430555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "9988f75e4495954d075593e76a997573",
+        "execution_id": "invoice-e8685dd1",
+        "start_time": "2026-10-18T06:20:26.916555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "a47d891004c388ce4b23b47582b50bef",
+        "execution_id": "invoice-9221fb42",
+        "start_time": "2026-10-18T06:21:43.389555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_ocr"
+      },
+      {
+        "trace_id": "6fadfe6aa70b940c1d227f85da33b294",
+        "execution_id": "invoice-64508f02",
+        "start_time": "2026-10-18T06:30:52.367555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "431a3eb02d1de5ad9ea3716627f65374",
+        "execution_id": "invoice-11521c2f",
+        "start_time": "2026-10-18T06:38:33.839555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "452aa6884ae2e274f80fe5561ff25985",
+        "execution_id": "invoice-27ce4100",
+        "start_time": "2026-10-18T06:41:07.809555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f93f0395f60b37eed6c74f84e6b77427",
+        "execution_id": "invoice-7c502abf",
+        "start_time": "2026-10-18T06:43:10.751555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "e147197b2eb20928268e931909dbc191",
+        "execution_id": "invoice-5087b6e3",
+        "start_time": "2026-10-18T06:43:48.284555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f8df2854b3a6fe94749e1cc79421bca9",
+        "execution_id": "invoice-350b69f8",
+        "start_time": "2026-10-18T06:47:36.890555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "d497d813a4715f45df08f1a2b7187dc3",
+        "execution_id": "invoice-bcae54b9",
+        "start_time": "2026-10-18T06:48:10.364555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "17_claims",
+    "workflow": "wf_ecommerce_claims",
+    "sent_at": "2026-10-18T07:24:30.539020+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "dc2c3f1b95cea4343e33f872bbf0af63",
+        "execution_id": "claims-ece7093f",
+        "start_time": "2026-10-18T06:49:01.042769+00:00",
+        "status": "error",
+        "failure": "payment_api_unavailable",
+        "slow": null
+      },
+      {
+        "trace_id": "ff52f3fb9a40d812d36a3a5f98b6a791",
+        "execution_id": "claims-3884d849",
+        "start_time": "2026-10-18T06:50:57.784769+00:00",
+        "status": "error",
+        "failure": "invalid_tool_arguments",
+        "slow": null
+      },
+      {
+        "trace_id": "9a3b9c0f5a2a8cec080ff1762d496ad6",
+        "execution_id": "claims-2904582a",
+        "start_time": "2026-10-18T06:51:38.831769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "9e4aa032d946bddd148b0edb64d2527d",
+        "execution_id": "claims-2fa855f7",
+        "start_time": "2026-10-18T06:53:08.081769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "4db24c08282cca9df9a116e06be89fd8",
+        "execution_id": "claims-6ccf4a5d",
+        "start_time": "2026-10-18T06:54:08.952769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "54ab2610ced2f12b97db0bc4a55713b9",
+        "execution_id": "claims-65fe92cf",
+        "start_time": "2026-10-18T06:57:20.522769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "88f1342d55c06c6112fe6d4f738e5cfb",
+        "execution_id": "claims-a16d8d1f",
+        "start_time": "2026-10-18T06:57:34.242769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "d4de8274cb7ad6786899241110ce3068",
+        "execution_id": "claims-bd4a366d",
+        "start_time": "2026-10-18T07:01:26.722769+00:00",
+        "status": "error",
+        "failure": "payment_api_unavailable",
+        "slow": null
+      },
+      {
+        "trace_id": "0f584a1dac3a67d76ddd07cfb425e7a7",
+        "execution_id": "claims-8b85b216",
+        "start_time": "2026-10-18T07:02:49.001769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "ed903249aa5070be8daa63ba12791362",
+        "execution_id": "claims-e8e837fc",
+        "start_time": "2026-10-18T07:05:34.633769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "a14c8505fefa391f2bf2acf149e0058b",
+        "execution_id": "claims-4eb572ec",
+        "start_time": "2026-10-18T07:09:34.143769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "473cf610d41e5bd99a58e78a83614c11",
+        "execution_id": "claims-a5ffea6e",
+        "start_time": "2026-10-18T07:09:59.933769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "ad402ed2c3a85cd7145bfd4bdf5cf1aa",
+        "execution_id": "claims-d6c8ad4e",
+        "start_time": "2026-10-18T07:12:38.046769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "0324a4f4e10bc0fb176b1a834a649dfe",
+        "execution_id": "claims-024b1042",
+        "start_time": "2026-10-18T07:13:56.463768+00:00",
+        "status": "error",
+        "failure": "invalid_tool_arguments",
+        "slow": null
+      },
+      {
+        "trace_id": "d4ff8f3c63552e39fa3231af2b10a77a",
+        "execution_id": "claims-89ffe2f7",
+        "start_time": "2026-10-18T07:17:00.866769+00:00",
+        "status": "error",
+        "failure": "payment_api_unavailable",
+        "slow": null
+      },
+      {
+        "trace_id": "16aed5e0662ce2291d5b74305bb1ec2d",
+        "execution_id": "claims-55acf4f9",
+        "start_time": "2026-10-18T07:17:37.982769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "3e5e8d78a94da8065b086c3b3889f7de",
+        "execution_id": "claims-69b75d11",
+        "start_time": "2026-10-18T07:18:04.838769+00:00",
+        "status": "error",
+        "failure": "tool_timeout",
+        "slow": null
+      },
+      {
+        "trace_id": "c2897c84916b80714b6253188227ea09",
+        "execution_id": "claims-658924cc",
+        "start_time": "2026-10-18T07:21:17.269769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "bdc495cb52d5829cb185f6743626bb9e",
+        "execution_id": "claims-0ecb17e7",
+        "start_time": "2026-10-18T07:21:35.854769+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "18_loan_degrading",
+    "workflow": "wf_loan_underwriting",
+    "sent_at": "2026-10-18T08:00:37.258594+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "d29e7ab57fa74531bc7e9e64524e0003",
+        "execution_id": "loan-f4d8edcd",
+        "start_time": "2026-10-18T07:24:54.900518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "1099708839fbea1f12754989fee82d5f",
+        "execution_id": "loan-fc946f09",
+        "start_time": "2026-10-18T07:25:16.578518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "22d6cc24ee7a13b9e1fecc6d13ab39f8",
+        "execution_id": "loan-e170c2e2",
+        "start_time": "2026-10-18T07:27:25.606518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "80740c64d75e7413df33c369356e3d44",
+        "execution_id": "loan-8123412c",
+        "start_time": "2026-10-18T07:32:43.554518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "bf63ae6e255666e5334ec1367cff43d6",
+        "execution_id": "loan-ad2a586f",
+        "start_time": "2026-10-18T07:33:30.129518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "97472488b037defe28c5a7d6c4c3471f",
+        "execution_id": "loan-f3843131",
+        "start_time": "2026-10-18T07:34:16.680518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "9f24d1f92fc6ca7556154b7950a6819c",
+        "execution_id": "loan-4cb3c3e3",
+        "start_time": "2026-10-18T07:40:07.267518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "11da8558c9ac60dd5155cd7f4ff551cb",
+        "execution_id": "loan-30d581b5",
+        "start_time": "2026-10-18T07:41:45.373518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "27aa5a8d2a1ec5262183f9ab428de3d9",
+        "execution_id": "loan-1c7fba73",
+        "start_time": "2026-10-18T07:44:26.776518+00:00",
+        "status": "error",
+        "failure": "rate_limit_exhausted",
+        "slow": null
+      },
+      {
+        "trace_id": "5cfce414eee601039f2b39640988798d",
+        "execution_id": "loan-bfe2b688",
+        "start_time": "2026-10-18T07:44:33.745518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "412e338fa1217ff0f669594cdf6a0e90",
+        "execution_id": "loan-ba0e13a7",
+        "start_time": "2026-10-18T07:44:34.050518+00:00",
+        "status": "error",
+        "failure": "rate_limit_exhausted",
+        "slow": null
+      },
+      {
+        "trace_id": "baf627a4b47b2ea27139208f0c0f41c9",
+        "execution_id": "loan-dc7256cd",
+        "start_time": "2026-10-18T07:45:12.463518+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "0ab741cf108796c66ee1afab58571031",
+        "execution_id": "loan-a89d104a",
+        "start_time": "2026-10-18T07:48:27.881518+00:00",
+        "status": "error",
+        "failure": "context_overflow",
+        "slow": null
+      },
+      {
+        "trace_id": "4814790afad0cc1ab1c852baef043151",
+        "execution_id": "loan-51d6684b",
+        "start_time": "2026-10-18T07:54:40.714518+00:00",
+        "status": "error",
+        "failure": "rate_limit_exhausted",
+        "slow": null
+      },
+      {
+        "trace_id": "0948137246e0002209652948871fefb7",
+        "execution_id": "loan-ccdbadb1",
+        "start_time": "2026-10-18T07:57:17.959518+00:00",
+        "status": "error",
+        "failure": "rate_limit_exhausted",
+        "slow": null
+      },
+      {
+        "trace_id": "b0f7555507b94b02058c30fa7cca049b",
+        "execution_id": "loan-f43d9ecb",
+        "start_time": "2026-10-18T07:57:41.997518+00:00",
+        "status": "error",
+        "failure": "context_overflow",
+        "slow": null
+      },
+      {
+        "trace_id": "bd093fde62197dea41d966bbee7ad01a",
+        "execution_id": "loan-b185ca0e",
+        "start_time": "2026-10-18T07:58:02.596519+00:00",
+        "status": "error",
+        "failure": "rate_limit_exhausted",
+        "slow": null
+      },
+      {
+        "trace_id": "de0647042798375b3221ad0926d14b79",
+        "execution_id": "loan-5b3ad338",
+        "start_time": "2026-10-18T07:58:42.856519+00:00",
+        "status": "error",
+        "failure": "context_overflow",
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "19_support",
+    "workflow": "wf_customer_support_triage",
+    "sent_at": "2026-10-18T08:36:42.421201+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "1befc09f4c23b6aadc43c486146dc86a",
+        "execution_id": "support-aca7d58f",
+        "start_time": "2026-10-18T08:01:30.214463+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "610fdb997da850333e942ebe3f28e4f6",
+        "execution_id": "support-151e9bdf",
+        "start_time": "2026-10-18T08:13:40.282464+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_generation"
+      },
+      {
+        "trace_id": "0d3ed96f23c70576c863529ca95d8d4f",
+        "execution_id": "support-c86ec609",
+        "start_time": "2026-10-18T08:14:40.198463+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f35753400995cb974f32ed2f30a83978",
+        "execution_id": "support-5d9bfc8a",
+        "start_time": "2026-10-18T08:16:00.230464+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "759edad0a4dc2905721cdb39f8e02a59",
+        "execution_id": "support-cd536bc7",
+        "start_time": "2026-10-18T08:17:08.325463+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "497c47accc24ea7b7beace92eb00296c",
+        "execution_id": "support-adbbf507",
+        "start_time": "2026-10-18T08:21:02.206464+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8efa7e0c01a964307455e9b40161ab21",
+        "execution_id": "support-e2c6f216",
+        "start_time": "2026-10-18T08:24:34.580463+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "e9b9353417b9a3f354a1b333e6e03980",
+        "execution_id": "support-7549f5cf",
+        "start_time": "2026-10-18T08:25:16.687464+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "7b557194d07f363fa5b475335edce745",
+        "execution_id": "support-e45f7809",
+        "start_time": "2026-10-18T08:32:09.566463+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8fd2380365dfa63008e38edcce8d060b",
+        "execution_id": "support-82b60d56",
+        "start_time": "2026-10-18T08:33:13.290463+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "b2bba65fbc7c4db74139a5fd3ee932b7",
+        "execution_id": "support-31e537b3",
+        "start_time": "2026-10-18T08:35:43.878464+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "20_invoice",
+    "workflow": "wf_invoice_reconciliation",
+    "sent_at": "2026-10-18T09:12:48.722219+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "e5dccd93fe996cbd6bee901c78735960",
+        "execution_id": "invoice-8244bc02",
+        "start_time": "2026-10-18T08:40:21.951073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "5f712fcd8dd6ef536373a19f20965a89",
+        "execution_id": "invoice-15d23570",
+        "start_time": "2026-10-18T08:40:53.944073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "f8042bea95b0c151202446e14cac2f7e",
+        "execution_id": "invoice-13f4f78e",
+        "start_time": "2026-10-18T08:48:21.003073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "e5ac191d837cd571b8e785778aba0076",
+        "execution_id": "invoice-70d2172e",
+        "start_time": "2026-10-18T08:54:43.416073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "971fe9c412e46046e5808387e2c9b8b0",
+        "execution_id": "invoice-3f4c7071",
+        "start_time": "2026-10-18T08:56:38.579073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "c03dd23e5a39ffbb6fc69ffea75d5b5e",
+        "execution_id": "invoice-2e27d06d",
+        "start_time": "2026-10-18T08:59:10.701073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "34af5df5abe634fc92385e8d2511ce42",
+        "execution_id": "invoice-1df8bcad",
+        "start_time": "2026-10-18T09:06:05.083073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "3d3e63cc9961ab7621be190a64608d7c",
+        "execution_id": "invoice-090ae678",
+        "start_time": "2026-10-18T09:08:50.758073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": "slow_ocr"
+      },
+      {
+        "trace_id": "20a1205f3d5303046ad10594015ea79b",
+        "execution_id": "invoice-83768086",
+        "start_time": "2026-10-18T09:09:48.258073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "1c67a9aaa4f0b6b13f086a38fe7d41aa",
+        "execution_id": "invoice-7da6ae86",
+        "start_time": "2026-10-18T09:10:33.895073+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "21_docext_failing",
+    "workflow": "wf_document_extraction",
+    "sent_at": "2026-10-18T09:48:56.691814+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "ad8bbc78886329345600578defffe7a4",
+        "execution_id": "docext-6280c182",
+        "start_time": "2026-10-18T09:16:14.181575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "5f0a2d13e3189b8c3c308c4c87657d53",
+        "execution_id": "docext-4e22fda7",
+        "start_time": "2026-10-18T09:17:18.207575+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "e6666b1fdfdfa9badc9e125ca1f71908",
+        "execution_id": "docext-33c0ee56",
+        "start_time": "2026-10-18T09:18:23.651575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "c954e225c0ae2c3ad45a42f6ff73b5ad",
+        "execution_id": "docext-9d2c0931",
+        "start_time": "2026-10-18T09:20:58.532575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "32bc6c3d75486c8869efefe42414d4f9",
+        "execution_id": "docext-8d726aab",
+        "start_time": "2026-10-18T09:21:52.697575+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "8b4492978f91fb5d6b23b2dcbd5ed249",
+        "execution_id": "docext-97db6de7",
+        "start_time": "2026-10-18T09:22:14.310575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "71e193c53c71126ef6bf1cd9f480506a",
+        "execution_id": "docext-cb0c5931",
+        "start_time": "2026-10-18T09:23:49.318575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "05b836a4d476c09b72f4621bce687cdb",
+        "execution_id": "docext-2869edda",
+        "start_time": "2026-10-18T09:24:06.217575+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "e7074a871dbd835e2f5b45b131e63874",
+        "execution_id": "docext-1c87bfd6",
+        "start_time": "2026-10-18T09:24:32.124575+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "f6bd1492f9a99aa1820e4df4282de5a1",
+        "execution_id": "docext-59a64fcb",
+        "start_time": "2026-10-18T09:25:22.514575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "0d524a6f0d2a846904b84706a695be85",
+        "execution_id": "docext-b697f6b9",
+        "start_time": "2026-10-18T09:25:33.483575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "1731a93925a270df622760e75d23c5d7",
+        "execution_id": "docext-f738fede",
+        "start_time": "2026-10-18T09:27:46.575575+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "6812beb8bc5d933e44f1f3823d1cc2a4",
+        "execution_id": "docext-25a03b76",
+        "start_time": "2026-10-18T09:28:02.712575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "c6a28f33d9855eccccc779f4f0ef020a",
+        "execution_id": "docext-6d1ef2e2",
+        "start_time": "2026-10-18T09:28:12.078575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "c108941b672db9d9a6d671818dc1ef70",
+        "execution_id": "docext-91d196d8",
+        "start_time": "2026-10-18T09:32:23.382575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      },
+      {
+        "trace_id": "2eb6dfa74c21361082f31e56174335a7",
+        "execution_id": "docext-222e4aa5",
+        "start_time": "2026-10-18T09:38:33.135575+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "c7ce2e8490a87bf923c69ab066594fe2",
+        "execution_id": "docext-5f566c61",
+        "start_time": "2026-10-18T09:40:56.908575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "6edc2719947d6777e558f357195e73da",
+        "execution_id": "docext-db045213",
+        "start_time": "2026-10-18T09:41:19.601575+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "4201a67e0caa78e94a291581b8aef217",
+        "execution_id": "docext-9bbf86fb",
+        "start_time": "2026-10-18T09:43:56.351575+00:00",
+        "status": "error",
+        "failure": "ocr_tool_failure",
+        "slow": null
+      },
+      {
+        "trace_id": "1af1a225e05baa0fd7d3c515887e0ad3",
+        "execution_id": "docext-73296880",
+        "start_time": "2026-10-18T09:45:26.704575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "6c9722fa0214f673cb451b643f6fd227",
+        "execution_id": "docext-ebfab668",
+        "start_time": "2026-10-18T09:46:19.450575+00:00",
+        "status": "error",
+        "failure": "handoff_state_lost",
+        "slow": null
+      },
+      {
+        "trace_id": "7607628385db575c456cc2739df659bf",
+        "execution_id": "docext-3d325a3a",
+        "start_time": "2026-10-18T09:46:35.919575+00:00",
+        "status": "error",
+        "failure": "truncated_output",
+        "slow": null
+      }
+    ]
+  },
+  {
+    "run_id": "27_loan_processing",
+    "workflow": "loan-processing-workflow",
+    "sent_at": "2026-10-18T10:24:06.498962+00:00",
+    "endpoint": "https://api.f418c72b5f65.dc.mistral.ai/telemetry/v1/traces",
+    "complete": true,
+    "traces": [
+      {
+        "trace_id": "1732fa38f0e491d4d04c6ab666aae109",
+        "execution_id": "loanproc-14c5ffff",
+        "start_time": "2026-10-18T09:55:56.794555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "bf10195c56a6247b236a4dbc5f9a96a4",
+        "execution_id": "loanproc-709d21a0",
+        "start_time": "2026-10-18T09:56:03.234555+00:00",
+        "status": "error",
+        "failure": "pdf_amount_format",
+        "slow": null
+      },
+      {
+        "trace_id": "70e810f68415655515da604bde03612a",
+        "execution_id": "loanproc-90f43192",
+        "start_time": "2026-10-18T09:56:35.856555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "4c7964fca74082f3d59c0f780f7dbca4",
+        "execution_id": "loanproc-37af535f",
+        "start_time": "2026-10-18T09:59:06.385555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "43798c780ecafd1afa3b499fca2b9b1a",
+        "execution_id": "loanproc-57832005",
+        "start_time": "2026-10-18T10:02:25.618555+00:00",
+        "status": "error",
+        "failure": "pdf_amount_format",
+        "slow": null
+      },
+      {
+        "trace_id": "deeea4e33d18f1c5c2476c35962b5b59",
+        "execution_id": "loanproc-ae5c36b1",
+        "start_time": "2026-10-18T10:05:28.437555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "6da2cca560e218e3831186426cb619c2",
+        "execution_id": "loanproc-174359b1",
+        "start_time": "2026-10-18T10:09:19.141555+00:00",
+        "status": "error",
+        "failure": "pdf_amount_format",
+        "slow": null
+      },
+      {
+        "trace_id": "c24b5cdfbffb4baedf88f35cf77173d0",
+        "execution_id": "loanproc-061a9e59",
+        "start_time": "2026-10-18T10:14:12.569555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "5ed0f4b72b948a3948458e247da4bc8f",
+        "execution_id": "loanproc-ab22d15a",
+        "start_time": "2026-10-18T10:14:22.574555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "c7396292090d31c2493600de40ebccf9",
+        "execution_id": "loanproc-f30960de",
+        "start_time": "2026-10-18T10:17:14.000555+00:00",
+        "status": "error",
+        "failure": "pdf_amount_format",
+        "slow": null
+      },
+      {
+        "trace_id": "90c8dbbd0e188387cb4b044785aada27",
+        "execution_id": "loanproc-e9a16364",
+        "start_time": "2026-10-18T10:19:25.107555+00:00",
+        "status": "ok",
+        "failure": null,
+        "slow": null
+      },
+      {
+        "trace_id": "212ea3bdf421beb8a6803f2b05a906a2",
+        "execution_id": "loanproc-63c9e46a",
+        "start_time": "2026-10-18T10:22:40.664555+00:00",
+        "status": "error",
+        "failure": "pdf_amount_format",
+        "slow": null
+      }
+    ]
+  }
+]

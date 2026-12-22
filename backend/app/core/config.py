@@ -1,0 +1,135 @@
+"""
+app/core/config.py
+------------------
+Central settings loaded from environment variables / .env file.
+
+All fields have safe defaults so the app starts without a complete .env,
+but will raise a clear error on the first API call that needs a missing key.
+
+Settings are module-level constants.
+
+Usage:
+    from app.core.config import MISTRAL_API_KEY
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Resolve .env location: always backend/.env — one level above app/
+_BACKEND_DIR = Path(__file__).resolve().parent.parent.parent  # backend/
+load_dotenv(_BACKEND_DIR / ".env", override=True)
+
+# Disable mistralai-agents SDK datalake telemetry/analytics export by default
+# when processing customer traces (operators may explicitly override via env).
+os.environ.setdefault("AGENTS_SDK_TELEMETRY_ENABLED", "false")
+
+
+def _clean(val: str | None, default: str = "") -> str:
+    """Strip inline comments and surrounding quotes from .env values.
+
+    Handles values like:
+      KEY=value          → 'value'
+      KEY='value'        → 'value'
+      KEY="value"        → 'value'
+      KEY=value # comment → 'value'
+    """
+    if not val:
+        return default
+    return val.split("#")[0].strip().strip("'\"")
+
+
+def _list(val: str | None, default: list[str] | None = None) -> list[str]:
+    """Parse comma-separated env var into a list of non-empty stripped strings."""
+    if not val:
+        return default or []
+    return [x.strip() for x in val.split(",") if x.strip()]
+
+
+# ── Mistral API ───────────────────────────────────────────────────────────────
+MISTRAL_API_KEY: str = _clean(os.getenv("MISTRAL_API_KEY"))
+MISTRAL_BASE_URL: str = _clean(os.getenv("MISTRAL_BASE_URL"), "https://api.f418c72b5f65.dc.mistral.ai")
+MISTRAL_SERVERLESS_API_KEY: str = _clean(os.getenv("MISTRAL_SERVERLESS_API_KEY"))
+VIBE_MODEL: str = _clean(os.getenv("VIBE_MODEL"), "mistral-large-4-0-8-fp4")
+VIBE_API_BASE: str = _clean(os.getenv("VIBE_API_BASE"), "https://api.mistral.ai/v1")
+
+# ── Server ────────────────────────────────────────────────────────────────────
+BACKEND_PORT: int = int(os.getenv("BACKEND_PORT", "8001"))
+
+# ── CORS ─────────────────────────────────────────────────────────────────────
+CORS_ORIGINS: list[str] = _list(
+    os.getenv("CORS_ORIGINS"),
+    default=[
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+    ],
+)
+
+# ── Pipeline tuning ───────────────────────────────────────────────────────────
+# Max traces per page — Mistral API hard-caps at 100, we clamp to be safe
+TRACE_PAGE_SIZE: int = min(100, int(os.getenv("TRACE_PAGE_SIZE", "100")))
+OVERVIEW_CACHE_TTL_S: int = int(os.getenv("OVERVIEW_CACHE_TTL_S", "60000"))
+TRACES_LIST_SIZE: int = int(os.getenv("TRACES_LIST_SIZE", "50"))
+
+MAX_TRACES: int = int(os.getenv("MAX_TRACES", "500"))
+
+# ── GitOps & Auto-Fix ────────────────────────────────────────────────────────
+# Prefer GITHUB_TOKEN (classic PAT with write scopes) over GITHUB_PAT (fine-grained, may lack write)
+GITHUB_PAT: str = _clean(os.getenv("GITHUB_TOKEN")) or _clean(os.getenv("GITHUB_PAT"))
+DEFAULT_GITHUB_REPO: str = _clean(os.getenv("DEFAULT_GITHUB_REPO", "culturalLife/fixAgentTesting"))
+AUTOFIX_BATCH_SIZE: int = int(os.getenv("AUTOFIX_BATCH_SIZE", "3"))
+
+# ── Local Sandbox Verification ────────────────────────────────────────────────
+# Path to local target repository for isolated worktree testing before PR creation
+LOCAL_REPO_PATH: str = _clean(
+    os.getenv("LOCAL_REPO_PATH", "C:/Users/Himanshu/Downloads/Document-Ai-branch-vm2/backend-v2/trial-workflow")
+)
+
+# ── Pytest verification engine (Route B) ──────────────────────────────────────
+# Rounds the test-author agent gets to write a test that reproduces the trace's failure
+AUTOFIX_MAX_TEST_ROUNDS: int = int(os.getenv("AUTOFIX_MAX_TEST_ROUNDS", "3"))
+# Patch attempts by the fixer agent, each from the clean original file
+AUTOFIX_MAX_FIX_ATTEMPTS: int = int(os.getenv("AUTOFIX_MAX_FIX_ATTEMPTS", "3"))
+AUTOFIX_VIBE_TIMEOUT_S: int = int(os.getenv("AUTOFIX_VIBE_TIMEOUT_S", "500"))
+AUTOFIX_VIBE_MAX_TURNS: int = int(os.getenv("AUTOFIX_VIBE_MAX_TURNS", "100"))
+AUTOFIX_PYTEST_TIMEOUT_S: int = int(os.getenv("AUTOFIX_PYTEST_TIMEOUT_S", "120"))
+# Largest patch (changed lines in the target file) accepted without failing the diff-size gate
+AUTOFIX_MAX_DIFF_LINES: int = int(os.getenv("AUTOFIX_MAX_DIFF_LINES", "150"))
+# Optional: the target repo's Python interpreter (default: its .venv, else `uv run`, else this one)
+AUTOFIX_TARGET_PYTHON: str = _clean(os.getenv("AUTOFIX_TARGET_PYTHON"))
+# Optional: Vibe CLI override (a path; a .py file is run with this interpreter — used by tests)
+AUTOFIX_VIBE_BIN: str = _clean(os.getenv("AUTOFIX_VIBE_BIN"))
+# One plain-language LLM summary of the test results for the PR body (falls back to text)
+AUTOFIX_LLM_SUMMARY: bool = _clean(os.getenv("AUTOFIX_LLM_SUMMARY"), "1") not in ("0", "false", "no")
+# Verification runs (tests, patch, logs) are kept here until applied; oldest pruned past the limit
+AUTOFIX_RUNS_DIR: str = _clean(os.getenv("AUTOFIX_RUNS_DIR")) or str(_BACKEND_DIR / "data" / "autofix_runs")
+AUTOFIX_KEEP_RUNS: int = int(os.getenv("AUTOFIX_KEEP_RUNS", "100"))
+# ── Agent Instruction Evaluation (Route A: cloud agent fixes) ─────────────────
+# Candidate instructions are scored on a metric matrix before they reach the live agent.
+AGENT_EVAL_MAX_CASES: int = int(os.getenv("AGENT_EVAL_MAX_CASES", "12"))
+AGENT_EVAL_HISTORICAL_CASES: int = int(os.getenv("AGENT_EVAL_HISTORICAL_CASES", "8"))
+AGENT_EVAL_SYNTHETIC_CASES: int = int(os.getenv("AGENT_EVAL_SYNTHETIC_CASES", "6"))
+AGENT_EVAL_FAILING_RUNS: int = int(os.getenv("AGENT_EVAL_FAILING_RUNS", "3"))
+# Winner must beat the original's weighted score by this fraction to be recommended without review
+AGENT_EVAL_AUTO_APPLY_MARGIN: float = float(os.getenv("AGENT_EVAL_AUTO_APPLY_MARGIN", "0.10"))
+# Largest drop any single metric may show vs the original for an unflagged recommendation
+AGENT_EVAL_MAX_METRIC_DROP: float = float(os.getenv("AGENT_EVAL_MAX_METRIC_DROP", "0.15"))
+AGENT_EVAL_JUDGE_MODEL: str = _clean(os.getenv("AGENT_EVAL_JUDGE_MODEL"), "mistral-medium-latest")
+AGENT_EVAL_CANDIDATE_MODEL: str = _clean(os.getenv("AGENT_EVAL_CANDIDATE_MODEL"), "mistral-medium-latest")
+# "combined": one rubric call scores every LLM metric of a run; "per_judge": one call per metric
+AGENT_EVAL_JUDGE_MODE: str = _clean(os.getenv("AGENT_EVAL_JUDGE_MODE"), "combined").lower()
+AGENT_EVAL_MAX_CONCURRENCY: int = int(os.getenv("AGENT_EVAL_MAX_CONCURRENCY", "4"))
+# JSON object of metric key -> raw weight, overriding the defaults in agent_instruction_eval/metrics.py
+AGENT_EVAL_WEIGHTS: str = os.getenv("AGENT_EVAL_WEIGHTS", "")
+AGENT_EVAL_DEFAULT_GROUPS: list[str] = _list(os.getenv("AGENT_EVAL_DEFAULT_GROUPS"), default=["quality"])
+# DSPy (GEPA) budget in agent runs. Each round costs about 6 runs (+ the validation set when a
+# rewrite is kept), so 60 is roughly 5-9 teacher rounds.
+AGENT_DSPY_MAX_METRIC_CALLS: int = int(os.getenv("AGENT_DSPY_MAX_METRIC_CALLS", "60"))
+
+

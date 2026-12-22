@@ -1,0 +1,82 @@
+
+
+# Python
+.venv/
+venv/
+**/__pycache__/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+**/dist/
+**/build/
+
+# Databases & Tracing Caches
+*.db
+*.sqlite
+*.sqlite3
+**/mlruns/
+
+# Node / Frontend
+node_modules/
+**/node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.tanstack/
+frontend/.output/
+frontend/.vinxi/
+frontend/.nitro/
+frontend/test-results/
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.tanstack/
+Frontend/.output/
+Frontend/.vinxi/
+Frontend/.nitro/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Secrets: keep the .env.example templates, never the real files
+.env
+**/.env
+!**/.env.example
+
+# Runtime output
+backend/scratch/
+backend/data/agent_fix_runs.json
+frontend-3/.wrangler/
+autofix_history.json
+**/autofix_history.json
+# Archived history (old-format entries, unreadable files moved aside): local data like the history itself
+backend/data/archive/
+# Reviewer annotations: local data like the history
+backend/data/annotations.json
+backend/data/cluster_cache.json
+
+# System & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local duplicate workspace
+backendForTracing/fullApp/
+backend/clusters/
+frontend-3/dist/
+frontend-3/.output/
+frontend-3/.nitro/
+frontend-3/.tanstack/
+
+
+
+# Auto-Fix verification runs (tests, patches, logs) and the pytest overlay: local data
+backend/data/autofix_runs/
+backend/data/autofix_tools/

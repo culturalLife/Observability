@@ -1,0 +1,33 @@
+# Mistral Observability Backend — Python Dependencies
+#
+# Kept in sync with pyproject.toml.
+# Install with:
+#   pip install -r requirements.txt
+# Or (recommended) with uv from the backend/ directory:
+#   uv sync
+
+# ── API Framework ─────────────────────────────────────────────────────────────
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+
+# ── Data Processing & ML Clustering ───────────────────────────────────────────
+pyspark>=4.0.0
+numpy>=2.2.6
+scikit-learn>=1.7.2
+torch>=2.14.0
+hdbscan>=0.8.44
+umap-learn>=0.5.12
+
+# ── Mistral SDK, Agents & HTTP ────────────────────────────────────────────────
+mistralai>=1.0.0
+mistralai-agents>=1.2.1
+groq>=1.6.0
+httpx>=0.27.0
+jsonpath-ng>=1.6.0
+jinja2>=3.1          # renders Mistral scorer prompt templates
+
+# ── Configuration ─────────────────────────────────────────────────────────────
+python-dotenv>=1.0.0
+
+# Optional ([project.optional-dependencies] agent-opt):
+# dspy>=3.0

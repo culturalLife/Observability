@@ -1,0 +1,46 @@
+[project]
+name = "mistral-observability-backend"
+version = "1.0.0"
+description = "Self-contained FastAPI & PySpark Observability Backend for Mistral AI"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "pyspark>=4.0.0",
+    "mistralai>=1.0.0",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.27.0",
+    "jsonpath-ng>=1.6.0",
+    "groq>=1.6.0",
+    "numpy>=2.2.6",
+    "scikit-learn>=1.7.2",
+    "torch>=2.14.0",
+    "hdbscan>=0.8.44",
+    "umap-learn>=0.5.12",
+    "mistralai-agents>=1.2.1",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+agent-opt = [
+    "dspy>=3.0",
+]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+# Root backend dir + app package so Pyright resolves both flat legacy imports
+# (if any) and the new app.* package hierarchy.
+extraPaths = [".", "./app"]
+
+[tool.ruff.lint]
+select = ["F", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares parameters with calls in argument defaults; that is the framework's idiom.
+extend-immutable-calls = ["fastapi.Query", "fastapi.Depends", "fastapi.Body", "fastapi.Path"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
