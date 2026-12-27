@@ -55,6 +55,16 @@ class VerifyFixRequest(BaseModel):
         default=None, description="function_name / module_path of the target, from the proposal",
     )
     custom_repo_path: Optional[str] = Field(default=None, description="Local checkout to verify against (default LOCAL_REPO_PATH)")
+    target_repo: Optional[str] = Field(default=None, description="Target GitHub repo for pre-flight remote base check")
+    check_remote_base: Optional[bool] = Field(
+        default=None, description="Check remote base_sha256 before Vibe runs (defaults to AUTOFIX_CHECK_REMOTE_BASE)",
+    )
+    allow_multi_target: bool = Field(
+        default=False, description="Opt in to editing multiple allowlisted functions/files derived from the trace or allowed_targets",
+    )
+    allowed_targets: List[Dict[str, str]] = Field(
+        default_factory=list, description="Explicit allowlist of {'file': ..., 'function': ...} targets when allow_multi_target is true",
+    )
     stack_on_run_id: Optional[str] = Field(
         default=None,
         description="Verify on top of an earlier, not yet applied run (another fix in the same file)",

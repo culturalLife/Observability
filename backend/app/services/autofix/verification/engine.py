@@ -41,8 +41,20 @@ from .regression import run_regression_gate
 from .replay import build_replay_bundle, replay_summary
 from .sandbox import cleanup_verification_sandbox, create_verification_sandbox
 from .shared_code import shared_code_warnings
-from .signature_guard import resolve_qualname, verify_rest_of_file_untouched, verify_signature_invariance
-from .static_checks import compile_check, diff_size, import_check, lint_findings, lint_regressions
+from .signature_guard import (
+    resolve_qualname,
+    verify_rest_of_file_untouched_multi,
+    verify_signatures_for_functions,
+)
+from .static_checks import (
+    compile_check,
+    diff_size,
+    import_check,
+    lint_findings,
+    lint_regressions,
+    type_findings,
+    type_regressions,
+)
 from .verdict import LEVEL_FAILED, LEVEL_REPRODUCED, build_verification_verdict, determine_verification_level
 from .vibe_runner import find_vibe_command, run_vibe
 
@@ -79,6 +91,10 @@ class VerifyRequest:
     patch_type: str = "CODE_LOGIC_FIX"
     callable_metadata: Optional[Dict[str, Any]] = None
     custom_repo_path: Optional[str] = None
+    target_repo: Optional[str] = None
+    check_remote_base: Optional[bool] = None
+    allow_multi_target: bool = False
+    allowed_targets: List[Dict[str, str]] = field(default_factory=list)
     replay_bundle: Optional[Dict[str, Any]] = None
     # Verify on top of an earlier, not yet applied run (two fixes in the same file):
     # its files are laid over the sandbox first, and it must be applied before this one.
@@ -199,16 +215,87 @@ def _error_result(req: VerifyRequest, message: str, check: str, start: float, ru
 
 # ── Engine ────────────────────────────────────────────────────────────────────
 
+def _resolve_allowed_targets(
+    *,
+    req: VerifyRequest,
+    primary_file: str,
+    primary_function: str,
+    bundle: Dict[str, Any],
+    repo_path: Path,
+    max_targets: int,
+) -> tuple[List[Dict[str, str]], Optional[str]]:
+    """
+    Returns (allowlisted targets, error message or None).
+    Single-target mode always returns only the primary (file, function).
+    """
+    from app.services.autofix.local_code_reader import targets_from_frames
+
+    primary = {"file": primary_file, "function": primary_function}
+    if not req.allow_multi_target:
+        return [primary], None
+
+    candidates = list(req.allowed_targets or [])
+    if not candidates:
+        candidates = targets_from_frames(
+            (bundle.get("exception") or {}).get("frames") or [],
+            repo_path=str(repo_path),
+            max_targets=max_targets,
+        )
+
+    out: List[Dict[str, str]] = [primary]
+    seen: Set[tuple[str, str]] = {(primary_file, primary_function)}
+    repo_root = repo_path.resolve()
+    for item in candidates:
+        if not isinstance(item, dict):
+            return [], f"Invalid allowed_targets entry: {item!r}"
+        rel = str(item.get("file") or "").replace("\\", "/").lstrip("/")
+        fn = str(item.get("function") or "").strip()
+        if not rel or not fn:
+            return [], f"Each allowed target needs 'file' and 'function': {item!r}"
+        full = (repo_root / rel).resolve()
+        if not full.is_relative_to(repo_root):
+            return [], f"Allowed target escapes repository root: {rel}"
+        if not full.is_file():
+            return [], f"Allowed target file not found: {rel}"
+        src = full.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+        qual = resolve_qualname(src, fn)
+        if qual is None:
+            return [], f"Allowlisted function `{fn}` is not defined (or is ambiguous) in {rel}."
+        if (rel, qual) in seen:
+            continue
+        seen.add((rel, qual))
+        out.append({"file": rel, "function": qual})
+    if len(out) > max(1, max_targets):
+        return [], (
+            f"Too many allowed targets ({len(out)}); maximum is {max_targets} "
+            "(AUTOFIX_MAX_ALLOWED_TARGETS)."
+        )
+    return out, None
+
+
+def _group_targets_by_file(targets: List[Dict[str, str]]) -> Dict[str, List[str]]:
+    grouped: Dict[str, List[str]] = {}
+    for t in targets:
+        grouped.setdefault(t["file"], [])
+        if t["function"] not in grouped[t["file"]]:
+            grouped[t["file"]].append(t["function"])
+    return grouped
+
+
 def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -> Dict[str, Any]:
     """Runs the full pytest verification for one proposed fix. Never commits anything."""
     from app.core.config import (
+        AUTOFIX_CHECK_REMOTE_BASE,
         AUTOFIX_LLM_SUMMARY,
+        AUTOFIX_MAX_ALLOWED_TARGETS,
         AUTOFIX_MAX_DIFF_LINES,
         AUTOFIX_MAX_FIX_ATTEMPTS,
         AUTOFIX_MAX_TEST_ROUNDS,
         AUTOFIX_PYTEST_TIMEOUT_S,
+        AUTOFIX_TYPE_CHECK_BLOCKING,
         LOCAL_REPO_PATH,
     )
+    from app.services.autofix.apply_service import check_remote_base_match
     from app.services.autofix.local_code_reader import _file_path_to_module, extract_callable_metadata
 
     events = _Events(event_callback)
@@ -224,14 +311,33 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
     if not find_vibe_command():
         return _error_result(req, "Mistral Vibe CLI (`vibe`) was not found on PATH.", "vibe_binary_check", start)
 
+    # Pre-flight remote base check runs before creating sandboxes or spending Vibe turns.
+    do_remote_check = AUTOFIX_CHECK_REMOTE_BASE if req.check_remote_base is None else bool(req.check_remote_base)
+    remote_base_checks: List[Dict[str, Any]] = []
+    if do_remote_check:
+        raw_local_primary = (repo_path / target_file).read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+        base_status = check_remote_base_match(req.target_repo, target_file, raw_local_primary)
+        if base_status["status"] in ("mismatch", "missing_remote"):
+            return _error_result(req, base_status["detail"], "remote_base", start, run_id=run_id)
+        remote_base_checks.append({
+            "check": "remote_base",
+            "name": "Remote base hash",
+            "passed": True,
+            "skipped": base_status["status"] == "skipped",
+            "detail": base_status["detail"],
+        })
+
     events.step(1, f"Copying {repo_path.name} into a sandbox")
     try:
         sandbox, env = create_verification_sandbox(repo_path, run_id[-8:])
     except Exception as exc:
         return _error_result(req, f"Could not create the verification sandbox: {exc}", "sandbox_isolation", start)
 
-    checks: List[Dict[str, Any]] = [{"check": "sandbox_isolation", "name": "Sandbox", "passed": True,
-                                     "detail": "Repository copied; secrets removed from the environment."}]
+    checks: List[Dict[str, Any]] = [
+        {"check": "sandbox_isolation", "name": "Sandbox", "passed": True,
+         "detail": "Repository copied; secrets removed from the environment."},
+        *remote_base_checks,
+    ]
     try:
         if req.stack_on_run_id:
             parent = runs.load_run(req.stack_on_run_id)
@@ -275,6 +381,41 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
             events.log(f"Fetching trace {req.trace_id or '(none)'} for the replay data…")
             bundle = (build_replay_bundle(req.trace_id, req.failing_component, target_file, function_name)
                       if req.trace_id else {"schema": "autofix-replay/1", "notes": ["No trace id was given."]})
+
+        allowed_targets, target_err = _resolve_allowed_targets(
+            req=req,
+            primary_file=target_file,
+            primary_function=function_name,
+            bundle=bundle,
+            repo_path=sandbox,
+            max_targets=AUTOFIX_MAX_ALLOWED_TARGETS,
+        )
+        if target_err:
+            return _error_result(req, target_err, "allowed_targets", start, run_id=run_id,
+                                 function_name=function_name, module_path=module_path)
+        targets_by_file = _group_targets_by_file(allowed_targets)
+        allowed_files = sorted(targets_by_file)
+        original_codes: Dict[str, str] = {target_file: original_code}
+        crlf_by_file: Dict[str, bool] = {target_file: crlf}
+        module_by_file: Dict[str, str] = {target_file: module_path}
+        for rel in allowed_files:
+            if rel == target_file:
+                continue
+            if do_remote_check:
+                raw_extra_local = (repo_path / rel).read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+                extra_base = check_remote_base_match(req.target_repo, rel, raw_extra_local)
+                if extra_base["status"] in ("mismatch", "missing_remote"):
+                    return _error_result(req, extra_base["detail"], "remote_base", start, run_id=run_id,
+                                         function_name=function_name, module_path=module_path)
+            fp = sandbox / rel
+            raw_bytes = fp.read_bytes()
+            crlf_by_file[rel] = b"\r\n" in raw_bytes
+            norm = raw_bytes.decode("utf-8", errors="replace").replace("\r\n", "\n")
+            fp.write_text(norm, encoding="utf-8", newline="\n")
+            original_codes[rel] = norm
+            module_by_file[rel] = _file_path_to_module(rel)
+        base_sha256s: Dict[str, str] = {rel: _sha256(code) for rel, code in original_codes.items()}
+
         summary = replay_summary(bundle)
         events.emit({"type": "replay", "summary": summary})
         expected = expected_fingerprint(bundle, req.anomaly_category, target_file, function_name)
@@ -295,12 +436,13 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
             kind=kind, failing_component=req.failing_component, target_file=target_file,
             function_name=function_name, module_path=module_path, root_cause=req.root_cause,
             actionable_fix=req.actionable_fix, fixture_name=slug, replay_summary=summary,
-            expected=expected, pytest_cmd=pytest_cmd,
+            expected=expected, pytest_cmd=pytest_cmd, allowed_targets=allowed_targets,
         )
         (sandbox / ".autofix").mkdir(exist_ok=True)
         (sandbox / ".autofix" / "brief.md").write_text(brief, encoding="utf-8")
         runs.save_log(run_id, "brief.md", brief)
-        managed: Dict[str, str] = {target_file: original_code, fixture_rel: fixture_text}
+        managed: Dict[str, str] = dict(original_codes)
+        managed[fixture_rel] = fixture_text
         if conftest_written:
             managed[CONFTEST_PATH] = conftest_written
         checks.append({"check": "trace_replay", "name": "Trace replay data", "passed": bool(bundle.get("failing_span")),
@@ -380,14 +522,23 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
                 req, f"The repository's own test suite did not finish within {AUTOFIX_PYTEST_TIMEOUT_S * 3}s, so a patch "
                      "cannot be checked against it. Raise AUTOFIX_PYTEST_TIMEOUT_S or speed up the suite.",
                 "baseline_suite", start, run_id=run_id, function_name=function_name, module_path=module_path)
-        import_before = import_check(sandbox, module_path, env)
-        lint_before = lint_findings(sandbox, target_file)
+        import_before_map: Dict[str, Dict[str, Any]] = {
+            rel: import_check(sandbox, module_by_file[rel], env) for rel in allowed_files
+        }
+        lint_before_map: Dict[str, Optional[List[Dict[str, Any]]]] = {
+            rel: lint_findings(sandbox, rel) for rel in allowed_files
+        }
+        type_before_map: Dict[str, Optional[List[Dict[str, Any]]]] = {
+            rel: type_findings(sandbox, rel, env) for rel in allowed_files
+        }
         # Files the repo's own tests write (reports, coverage) are test output, not a scope violation.
         generated = {rel for rel, digest in snapshot_directory(sandbox).items() if snap_frozen.get(rel) != digest}
         events.step(3, baseline.get("summary", ""), status="completed")
 
         # ── 4/5. Fix attempts with gates ──────────────────────────────────────
         patched_code = original_code
+        patched_codes: Dict[str, str] = dict(original_codes)
+        changed_files: List[str] = []
         unified_diff = ""
         gates: List[Dict[str, Any]] = []
         gates_passed = False
@@ -396,19 +547,25 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
         attempt = 0
         for attempt in range(1, AUTOFIX_MAX_FIX_ATTEMPTS + 1):
             if attempt > 1:
-                set_path_writable(target_fp)
+                for rel in allowed_files:
+                    set_path_writable(sandbox / rel)
                 restore_tree(sandbox, snap_frozen, repo_path, keep=generated, managed=managed)
-                target_fp.write_text(original_code, encoding="utf-8", newline="\n")
+                for rel, code in original_codes.items():
+                    (sandbox / rel).write_text(code, encoding="utf-8", newline="\n")
             events.step(4, f"Attempt {attempt}/{AUTOFIX_MAX_FIX_ATTEMPTS}: the fixer is editing {simple_name}")
             prompt = fixer_prompt(target_file=target_file, function_name=function_name, module_path=module_path,
                                   test_ids=accepted_ids, pytest_cmd=pytest_cmd, attempt=attempt,
-                                  reproduced=calibrated, feedback=feedback)
+                                  reproduced=calibrated, feedback=feedback, allowed_targets=allowed_targets)
             runs.save_log(run_id, f"fixer_attempt{attempt}_prompt.txt", prompt)
             vibe = run_vibe(prompt, sandbox, env, label="fixer", event_callback=event_callback)
             runs.save_log(run_id, f"fixer_attempt{attempt}_transcript.txt", vibe.output)
 
-            patched_code = _read(target_fp).replace("\r\n", "\n")
-            unified_diff = _unified_diff(original_code, patched_code, target_file)
+            patched_codes = {rel: _read(sandbox / rel).replace("\r\n", "\n") for rel in allowed_files}
+            changed_files = [rel for rel in allowed_files if patched_codes[rel].strip() != original_codes[rel].strip()]
+            patched_code = patched_codes[target_file]
+            unified_diff = "\n".join(
+                d for d in (_unified_diff(original_codes[rel], patched_codes[rel], rel) for rel in changed_files) if d
+            )
             events.emit({"type": "code_patch", "target_file": target_file, "unified_diff": unified_diff,
                          "patched_code": patched_code, "attempt": attempt,
                          "patch_explanation": f"Attempt {attempt} by the fixer agent."})
@@ -416,11 +573,14 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
 
             gates, failure, after_results = _run_gates(
                 sandbox=sandbox, env=env, target_file=target_file, module_path=module_path,
-                function_name=function_name, simple_name=simple_name, original_code=original_code,
-                patched_code=patched_code, unified_diff=unified_diff, snap_frozen=snap_frozen,
+                function_name=function_name, simple_name=simple_name, original_codes=original_codes,
+                patched_codes=patched_codes, changed_files=changed_files, targets_by_file=targets_by_file,
+                module_by_file=module_by_file, unified_diff=unified_diff, snap_frozen=snap_frozen,
                 accepted_ids=accepted_ids, exclude=exclude, baseline=baseline, ignore=generated,
-                import_before=import_before, lint_before=lint_before, vibe_timed_out=vibe.timed_out,
-                max_diff_lines=AUTOFIX_MAX_DIFF_LINES, timeout_s=AUTOFIX_PYTEST_TIMEOUT_S, events=events,
+                import_before_map=import_before_map, lint_before_map=lint_before_map,
+                type_before_map=type_before_map, type_check_blocking=AUTOFIX_TYPE_CHECK_BLOCKING,
+                vibe_timed_out=vibe.timed_out, max_diff_lines=AUTOFIX_MAX_DIFF_LINES,
+                timeout_s=AUTOFIX_PYTEST_TIMEOUT_S, events=events,
             )
             runs.save_log(run_id, f"fixer_attempt{attempt}_gates.json", json.dumps(gates, indent=2, default=str))
             if failure is None:
@@ -446,9 +606,13 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
             except Exception as exc:  # a heuristic: never fail a verification over it
                 log.warning("[engine] shared-code check failed: %s", exc)
         files: Dict[str, str] = {}
+        saved_base_hashes: Dict[str, str] = {}
         if patch_ready:
-            final_code = patched_code.replace("\n", "\r\n") if crlf else patched_code
-            files[target_file] = final_code
+            to_save = changed_files or [target_file]
+            for rel in to_save:
+                code = patched_codes[rel]
+                files[rel] = code.replace("\n", "\r\n") if crlf_by_file.get(rel) else code
+                saved_base_hashes[rel] = base_sha256s[rel]
             if test_code is not None:
                 files[test_file] = test_code
                 files[fixture_rel] = fixture_text
@@ -477,7 +641,9 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
             "target_file": target_file,
             "function_name": function_name,
             "module_path": module_path,
-            "base_sha256": _sha256(original_code),
+            "allowed_targets": allowed_targets,
+            "base_sha256": base_sha256s[target_file],
+            "base_sha256s": saved_base_hashes or {target_file: base_sha256s[target_file]},
             "verification_level": level,
             "files": sorted(files),
             "test_file": test_file if test_code else None,
@@ -506,16 +672,21 @@ def _run_gates(
     module_path: str,
     function_name: str,
     simple_name: str,
-    original_code: str,
-    patched_code: str,
+    original_codes: Dict[str, str],
+    patched_codes: Dict[str, str],
+    changed_files: List[str],
+    targets_by_file: Dict[str, List[str]],
+    module_by_file: Dict[str, str],
     unified_diff: str,
     snap_frozen: Dict[str, str],
     accepted_ids: List[str],
     exclude: List[str],
     baseline: Dict[str, Any],
     ignore: Set[str],
-    import_before: Dict[str, Any],
-    lint_before: Optional[List[Dict[str, Any]]],
+    import_before_map: Dict[str, Dict[str, Any]],
+    lint_before_map: Dict[str, Optional[List[Dict[str, Any]]]],
+    type_before_map: Dict[str, Optional[List[Dict[str, Any]]]],
+    type_check_blocking: bool,
     vibe_timed_out: bool,
     max_diff_lines: int,
     timeout_s: int,
@@ -527,55 +698,108 @@ def _run_gates(
     """
     gates: List[Dict[str, Any]] = []
     after: Dict[str, Dict[str, Any]] = {}
+    allowed_files = set(targets_by_file)
 
     def record(g: Dict[str, Any]) -> bool:
         gates.append(g)
         events.emit({"type": "gate", **g})
         return g["passed"]
 
-    if patched_code.strip() == original_code.strip():
+    if not changed_files:
         detail = "The fixer made no change" + (" (it timed out)." if vibe_timed_out else ".")
         record(_gate("changed", "Code changed", False, detail))
         return gates, f"{detail} Edit {target_file} to apply the fix described in the brief.", after
-    record(_gate("changed", "Code changed", True, f"{diff_size(unified_diff)} line(s) changed."))
+    record(_gate("changed", "Code changed", True, f"{diff_size(unified_diff)} line(s) changed across {len(changed_files)} file(s)."))
 
-    ok, violations = verify_tree_integrity(sandbox, snap_frozen, target_file, ignore=ignore)
-    if not record(_gate("scope", "Only the target file changed", ok,
-                        "Only the target file changed." if ok else "; ".join(violations[:6]))):
-        return gates, "Files other than the target were changed (tests are read-only): " + "; ".join(violations[:6]), after
+    scope_arg: str | Set[str] = target_file if len(allowed_files) == 1 else allowed_files
+    ok, violations = verify_tree_integrity(sandbox, snap_frozen, scope_arg, ignore=ignore)
+    scope_label = "Only the target file changed" if len(allowed_files) == 1 else "Only allowlisted files changed"
+    if not record(_gate("scope", scope_label, ok,
+                        f"Only {', '.join(sorted(changed_files))} changed." if ok else "; ".join(violations[:6]))):
+        return gates, "Files outside the allowlist were changed (tests are read-only): " + "; ".join(violations[:6]), after
 
-    comp = compile_check(sandbox, target_file, env)
-    if not record(_gate("compile", "Compiles", comp["passed"], comp["output"] or "py_compile passed.")):
-        return gates, f"The patched file does not compile:\n{comp['output']}", after
+    for rel in changed_files:
+        comp = compile_check(sandbox, rel, env)
+        if not comp["passed"]:
+            record(_gate("compile", "Compiles", False, f"{rel}: {comp['output']}"))
+            return gates, f"The patched file {rel} does not compile:\n{comp['output']}", after
+    record(_gate("compile", "Compiles", True, "py_compile passed."))
 
-    ok, err = verify_signature_invariance(original_code, patched_code, function_name)
-    if not record(_gate("signature", "Signature unchanged", ok, err or "Same parameters, same async/sync.")):
-        return gates, f"Signature changed: {err}", after
+    for rel in changed_files:
+        ok, err = verify_signatures_for_functions(original_codes[rel], patched_codes[rel], targets_by_file[rel])
+        if not ok:
+            record(_gate("signature", "Signature unchanged", False, f"{rel}: {err}"))
+            return gates, f"Signature changed in {rel}: {err}", after
+    record(_gate("signature", "Signature unchanged", True, "Same parameters, same async/sync."))
 
-    ok, err = verify_rest_of_file_untouched(original_code, patched_code, function_name)
-    if not record(_gate("rest_of_file", "Only the target function changed", ok,
-                        err or "Everything outside the function is unchanged.")):
-        return gates, f"Code outside `{simple_name}` changed: {err}", after
+    for rel in changed_files:
+        ok, err = verify_rest_of_file_untouched_multi(original_codes[rel], patched_codes[rel], targets_by_file[rel])
+        if not ok:
+            record(_gate("rest_of_file", "Only allowlisted functions changed", False, f"{rel}: {err}"))
+            return gates, f"Code outside allowlisted functions in {rel} changed: {err}", after
+    rest_label = "Only the target function changed" if len(allowed_files) == 1 and len(targets_by_file[target_file]) == 1 else "Only allowlisted functions changed"
+    record(_gate("rest_of_file", rest_label, True, "Everything outside the allowlisted functions is unchanged."))
 
     size = diff_size(unified_diff)
     ok = size <= max_diff_lines
     if not record(_gate("diff_size", "Patch size", ok, f"{size} changed line(s) (limit {max_diff_lines}).")):
         return gates, f"The patch changes {size} lines; keep it under {max_diff_lines} and focused on the defect.", after
 
-    if import_before.get("passed") and not import_before.get("skipped"):
-        imp = import_check(sandbox, module_path, env)
-        if not record(_gate("import", "Module imports", imp["passed"], imp["output"] or f"import {module_path} works.")):
-            return gates, f"`import {module_path}` fails after the patch:\n{imp['output']}", after
+    import_checked = 0
+    for rel in changed_files:
+        imp_before = import_before_map.get(rel) or {}
+        if imp_before.get("passed") and not imp_before.get("skipped"):
+            import_checked += 1
+            imp = import_check(sandbox, module_by_file[rel], env)
+            if not imp["passed"]:
+                record(_gate("import", "Module imports", False, f"{rel}: {imp['output']}"))
+                return gates, f"`import {module_by_file[rel]}` fails after the patch:\n{imp['output']}", after
+    if import_checked:
+        record(_gate("import", "Module imports", True, f"All {import_checked} changed module(s) import."))
     else:
-        record(_gate("import", "Module imports", True, "Skipped: the module did not import before the patch either.",
+        record(_gate("import", "Module imports", True, "Skipped: module(s) did not import before the patch either.",
                      skipped=True))
 
-    lint = lint_regressions(lint_before, lint_findings(sandbox, target_file) if lint_before is not None else None)
-    lint_detail = ("Skipped: ruff unavailable." if lint["skipped"] else
-                   "; ".join(f"{f['code']} {f['message']} (line {f['line']})" for f in lint["new"][:5])
-                   or "No new pyflakes findings.")
-    if not record(_gate("lint", "No new undefined names", lint["passed"], lint_detail, skipped=lint["skipped"])):
-        return gates, f"The patch introduces errors: {lint_detail}", after
+    lint_ran = False
+    new_lint: List[Dict[str, Any]] = []
+    for rel in changed_files:
+        before_l = lint_before_map.get(rel)
+        if before_l is None:
+            continue
+        lint_ran = True
+        res_l = lint_regressions(before_l, lint_findings(sandbox, rel))
+        if not res_l["passed"]:
+            detail = "; ".join(f"{rel}:{f['line']} {f['code']} {f['message']}" for f in res_l["blocking"][:5])
+            record(_gate("lint", "No new undefined names", False, detail))
+            return gates, f"The patch introduces errors: {detail}", after
+        new_lint.extend(res_l["new"])
+    if not lint_ran:
+        record(_gate("lint", "No new undefined names", True, "Skipped: ruff unavailable.", skipped=True))
+    else:
+        detail = "; ".join(f"{f['code']} {f['message']} (line {f['line']})" for f in new_lint[:5]) or "No new pyflakes findings."
+        record(_gate("lint", "No new undefined names", True, detail))
+
+    type_ran = False
+    new_type_all: List[Dict[str, Any]] = []
+    for rel in changed_files:
+        before_t = type_before_map.get(rel)
+        if before_t is None:
+            continue
+        type_ran = True
+        res_t = type_regressions(before_t, type_findings(sandbox, rel, env), blocking=type_check_blocking)
+        if not res_t["skipped"]:
+            new_type_all.extend([{**f, "file": rel} for f in res_t["new"]])
+            if not res_t["passed"]:
+                detail = "; ".join(f"{rel}:{f.get('line') or '?'} {f['code']} {f['message']}" for f in res_t["blocking"][:5])
+                record(_gate("type_check", "No new type errors", False, detail))
+                return gates, f"The patch introduces type errors: {detail}", after
+    if not type_ran:
+        record(_gate("type_check", "No new type errors", True, "Skipped: mypy/pyright unavailable.", skipped=True))
+    elif new_type_all:
+        detail = "; ".join(f"{f['file']}:{f.get('line') or '?'} {f['code']} {f['message']}" for f in new_type_all[:5])
+        record(_gate("type_check", "No new type errors", True, f"Warnings (non-blocking): {detail}"))
+    else:
+        record(_gate("type_check", "No new type errors", True, "No new type errors."))
 
     if accepted_ids:
         res = run_pytest(sandbox, accepted_ids, env, timeout_s=timeout_s,

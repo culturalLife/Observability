@@ -107,7 +107,12 @@ def propose_fix(
     calibrates a pytest reproduction test against the real code.
     """
     _origin = "fix_agent_service.propose_fix"
-    from app.services.autofix.local_code_reader import _build_fallback_metadata, find_file, target_from_frames
+    from app.services.autofix.local_code_reader import (
+        _build_fallback_metadata,
+        find_file,
+        target_from_frames,
+        targets_from_frames,
+    )
     from app.services.autofix.verification.replay import build_replay_bundle, replay_summary
 
     bundle: Dict[str, Any] = {}
@@ -200,6 +205,7 @@ def propose_fix(
 
     # The verification engine builds its own bundle; this is the short view for the card.
     replay_preview = replay_summary(bundle) if trace_id else {}
+    suggested_targets = targets_from_frames((bundle.get("exception") or {}).get("frames") or [])
 
     proposal = {
         "phase": "proposal",
@@ -208,6 +214,7 @@ def propose_fix(
         "anomaly_category": anomaly_category,
         "target_file": file_path,
         "target_resolved_by": resolved_by,
+        "suggested_targets": suggested_targets,
         "target_repo": target_repo or DEFAULT_GITHUB_REPO,
         "agent_id": "local:MistralRemediationAgent",
         "root_cause": verbal_diag,

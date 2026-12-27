@@ -177,6 +177,10 @@ def _verify_kwargs(payload: VerifyFixRequest) -> Dict[str, Any]:
         patch_type=payload.patch_type or "CODE_LOGIC_FIX",
         callable_metadata=payload.callable_metadata,
         custom_repo_path=payload.custom_repo_path,
+        target_repo=payload.target_repo,
+        check_remote_base=payload.check_remote_base,
+        allow_multi_target=payload.allow_multi_target,
+        allowed_targets=payload.allowed_targets,
         stack_on_run_id=payload.stack_on_run_id,
     )
 
@@ -345,6 +349,26 @@ def generate_gitops_pr(payload: GeneratePrRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"PR generation failed: {exc}") from exc
 
 
+@router.get("/gitops/pr-status")
+def get_gitops_pr_status(
+    pr_number: Optional[int] = None,
+    ref: Optional[str] = None,
+    target_repo: Optional[str] = None,
+) -> dict[str, Any]:
+    """Reads GitHub Check Runs and commit status for an opened Auto-Fix PR or SHA."""
+    from app.services.autofix.apply_service import get_pr_ci_status
+
+    try:
+        return get_pr_ci_status(target_repo=target_repo, ref=ref, pr_number=pr_number)
+    except ValueError as val_err:
+        raise HTTPException(status_code=400, detail=str(val_err)) from val_err
+    except MistralAPIError as api_err:
+        raise HTTPException(status_code=502, detail=str(api_err)) from api_err
+    except Exception as exc:
+        log.error("[gitops.get_gitops_pr_status] Failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"PR status lookup failed: {exc}") from exc
+
+
 @router.get("/gitops/agent-status")
 def get_fix_agent_status() -> dict[str, Any]:
     """Returns the Fix Agent configuration, model, connector ID, and readiness."""
@@ -391,10 +415,31 @@ def batch_propose_fix(payload: BatchProposeFixRequest) -> dict[str, Any]:
         file_sub_batch_map = chunk_file_groups(file_groups, payload.batch_size)
 
         total_sub_batches = sum(len(v) for v in file_sub_batch_map.values())
+        service = get_gitops_service()
 
-        def _propose_for_file(sbs: List[List[Any]]) -> List[Any]:
-            """Proposes fixes for all sub-batches of a single file, sequentially."""
-            props: List[Any] = []
+        def _propose_for_file(file_path: str, sbs: List[List[Any]]) -> List[Dict[str, Any]]:
+            """Proposes fixes for one bucket: Route A per cloud agent item, else batch Route B."""
+            props: List[Dict[str, Any]] = []
+            if file_path.startswith("cloud_agent://"):
+                for sb in sbs:
+                    for err in sb:
+                        agent_id = err.get("target_agent_id")
+                        proposal = service.propose_autofix(
+                            trace_id=err.get("trace_id", ""),
+                            failing_component=err.get("failing_component", ""),
+                            anomaly_category=err.get("anomaly_category") or "OTHER",
+                            eval_summary=err.get("eval_summary") or [],
+                            prerequisites=err.get("prerequisites") or {},
+                            target_repo=payload.target_repo,
+                            target_agent_id=agent_id,
+                            source=payload.source or "scan",
+                        )
+                        proposal["error_index"] = int(err.get("error_index") or 0)
+                        proposal.setdefault("trace_id", err.get("trace_id", ""))
+                        proposal.setdefault("failing_component", err.get("failing_component", ""))
+                        proposal.setdefault("anomaly_category", err.get("anomaly_category") or "OTHER")
+                        props.append(proposal)
+                return props
             for sb in sbs:
                 props.extend(propose_fix_batch(sb, target_repo=payload.target_repo))
             return props
@@ -403,7 +448,7 @@ def batch_propose_fix(payload: BatchProposeFixRequest) -> dict[str, Any]:
         max_workers = min(4, len(file_sub_batch_map)) if file_sub_batch_map else 1
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {
-                executor.submit(_propose_for_file, sbs): fp
+                executor.submit(_propose_for_file, fp, sbs): fp
                 for fp, sbs in file_sub_batch_map.items()
             }
             for future in as_completed(futures):
@@ -411,10 +456,20 @@ def batch_propose_fix(payload: BatchProposeFixRequest) -> dict[str, Any]:
         all_proposals.sort(key=lambda prop: int(prop.get("error_index") or 0))
 
         for proposal in all_proposals:
-            # Agent errors are fixed through Route A, which records its own history.
-            if _is_agent_id(proposal.get("target_agent_id")):
+            # Successful Route A proposals record their own history inside orchestrator.propose().
+            if proposal.get("agent_fix_id"):
                 continue
             if not proposal.get("trace_id") or not proposal.get("failing_component"):
+                continue
+            if _is_agent_id(proposal.get("target_agent_id")):
+                if proposal.get("error"):
+                    fix_history.record_error(
+                        trace_id=proposal["trace_id"],
+                        failing_component=proposal["failing_component"],
+                        step="propose",
+                        error=str(proposal["error"]),
+                        anomaly_category=proposal.get("anomaly_category"),
+                    )
                 continue
             record = fix_history.record_proposal(
                 trace_id=proposal["trace_id"],

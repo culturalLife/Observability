@@ -335,7 +335,9 @@ def dismiss(
 # ── Agent instruction fixes (Route A) ─────────────────────────────────────────
 
 @_safe
-def record_agent_proposal(run: Dict[str, Any], actor: str = ACTOR_USER) -> Optional[Dict[str, Any]]:
+def record_agent_proposal(
+    run: Dict[str, Any], actor: str = ACTOR_USER, source: str = "scan"
+) -> Optional[Dict[str, Any]]:
     """A new Route A run (agent_fix_repository record) with its candidate instruction sets."""
     candidates = max(0, len(run.get("variants") or []) - 1)
     fields = {
@@ -350,7 +352,7 @@ def record_agent_proposal(run: Dict[str, Any], actor: str = ACTOR_USER) -> Optio
     }
     return _propose(
         trace_id=run["trace_id"], failing_component=run["failing_component"],
-        anomaly_category=run.get("anomaly_category"), route="agent", source="scan",
+        anomaly_category=run.get("anomaly_category"), route="agent", source=_source(source),
         actor=actor, fields=fields,
     )
 

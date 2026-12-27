@@ -76,6 +76,7 @@ class GitOpsService:
         custom_file_path: Optional[str] = None,
         target_agent_id: Optional[str] = None,
         custom_function: Optional[str] = None,
+        source: str = "scan",
     ) -> dict[str, Any]:
         """
         Phase 1: Dual-track fix proposal.
@@ -98,6 +99,7 @@ class GitOpsService:
                 eval_summary=eval_summary,
                 prerequisites=prerequisites,
                 trace_id=trace_id,
+                source=source,
             )
 
         # ROUTE B: Local code fix via Codestral
@@ -121,6 +123,7 @@ class GitOpsService:
         eval_summary: List[Dict[str, Any]],
         prerequisites: Optional[Dict[str, Any]] = None,
         trace_id: Optional[str] = None,
+        source: str = "scan",
     ) -> dict[str, Any]:
         """
         Route A (recommendation-only): generates candidate instruction sets via the
@@ -138,6 +141,7 @@ class GitOpsService:
                 anomaly_category=anomaly_category,
                 eval_summary=eval_summary,
                 prerequisites=prerequisites,
+                source=source,
             )
             candidates = [v for v in record["variants"] if v["id"] != "original"]
             first = candidates[0] if candidates else {"instructions": "", "diff": "", "rationale": ""}
@@ -194,6 +198,10 @@ class GitOpsService:
         patch_type: str = "CODE_LOGIC_FIX",
         callable_metadata: Optional[Dict[str, Any]] = None,
         custom_repo_path: Optional[str] = None,
+        target_repo: Optional[str] = None,
+        check_remote_base: Optional[bool] = None,
+        allow_multi_target: bool = False,
+        allowed_targets: Optional[List[Dict[str, str]]] = None,
         stack_on_run_id: Optional[str] = None,
         event_callback: Optional[Any] = None,
     ) -> dict[str, Any]:
@@ -215,6 +223,10 @@ class GitOpsService:
                 patch_type=patch_type,
                 callable_metadata=callable_metadata,
                 custom_repo_path=custom_repo_path,
+                target_repo=target_repo or self.default_repo,
+                check_remote_base=check_remote_base,
+                allow_multi_target=allow_multi_target,
+                allowed_targets=list(allowed_targets or []),
                 stack_on_run_id=stack_on_run_id,
             ),
             event_callback=event_callback,
@@ -294,6 +306,7 @@ class GitOpsService:
             f"{len(committed)} of {len(fixes)} verified fix(es) committed to `dev`. Each fix ships with a "
             "regression test under `tests/autofix/`.\n\n"
             + "\n\n---\n\n".join(evidence_for_runs([c["verification_run_id"] for c in committed]))
+            + "\n\n---\n\n**CI Check:** Wait for repository CI checks to pass before merging (`GET /api/gitops/pr-status`)."
         )
         try:
             out.update(create_pr_from_dev_to_main(
@@ -316,7 +329,12 @@ class GitOpsService:
         """Opens the dev -> main PR; each listed run's verification evidence is appended."""
         sections = evidence_for_runs(verification_run_ids or [])
         if sections:
-            pr_body = pr_body.rstrip() + "\n\n## Verification\n\n" + "\n\n---\n\n".join(sections)
+            pr_body = (
+                pr_body.rstrip()
+                + "\n\n## Verification\n\n"
+                + "\n\n---\n\n".join(sections)
+                + "\n\n---\n\n**CI Check:** Wait for repository CI checks to pass before merging (`GET /api/gitops/pr-status`)."
+            )
         return create_pr_from_dev_to_main(
             target_repo=target_repo or self.default_repo,
             pr_title=pr_title,

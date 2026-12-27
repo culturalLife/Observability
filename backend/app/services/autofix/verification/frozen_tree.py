@@ -88,12 +88,13 @@ def set_path_writable(file_path: Path) -> None:
 def verify_tree_integrity(
     sandbox_dir: Path,
     initial_snapshot: Dict[str, str],
-    permitted_target_file: str,
+    permitted_target_file: str | Set[str],
     ignore: Optional[Set[str]] = None,
 ) -> Tuple[bool, List[str]]:
     """
     Layer 2: Compares current sandbox state against the initial cryptographic snapshot.
-    Enforces that ONLY `permitted_target_file` has been modified.
+    Enforces that ONLY `permitted_target_file` (one path or a set of allowlisted paths)
+    has been modified.
     Any changes to tests, configs, or other source files trigger hard failure.
     `ignore` lists files the repo's own test run writes (reports, coverage); they are not scope violations.
 
@@ -105,11 +106,14 @@ def verify_tree_integrity(
     ignore = ignore or set()
 
     # Clean path representations
-    clean_target = permitted_target_file.replace("\\", "/").lstrip("/")
+    if isinstance(permitted_target_file, str):
+        allowed = {permitted_target_file.replace("\\", "/").lstrip("/")}
+    else:
+        allowed = {p.replace("\\", "/").lstrip("/") for p in permitted_target_file}
 
     # 1. Check for modified or deleted files
     for rel_path, old_hash in initial_snapshot.items():
-        if rel_path == clean_target or rel_path in ignore:
+        if rel_path in allowed or rel_path in ignore:
             continue  # Target file is permitted to change
         if rel_path not in current_snapshot:
             violations.append(f"Deleted unauthorized file: '{rel_path}'")
@@ -118,14 +122,14 @@ def verify_tree_integrity(
 
     # 2. Check for newly created unauthorized files
     for rel_path in current_snapshot:
-        if rel_path not in initial_snapshot and rel_path != clean_target and rel_path not in ignore:
+        if rel_path not in initial_snapshot and rel_path not in allowed and rel_path not in ignore:
             violations.append(f"Created unauthorized new file: '{rel_path}'")
 
     passed = len(violations) == 0
     if not passed:
         log.warning("[frozen_tree] Scope check failed with %d violation(s): %s", len(violations), violations)
     else:
-        log.info("[frozen_tree] Scope check passed. Only permitted file '%s' was modified.", clean_target)
+        log.info("[frozen_tree] Scope check passed. Only permitted file(s) %s modified.", sorted(allowed))
 
     return passed, violations
 

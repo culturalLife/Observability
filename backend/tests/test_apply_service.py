@@ -15,6 +15,7 @@ import pytest
 
 import app.core.config as config
 from app.services.autofix import apply_service
+from app.services.autofix import fix_agent_service as _fix_agent_service  # noqa: F401 — import before patching httpx.Client
 from app.services.autofix.apply_service import ApplyRefused, apply_verified_run
 from app.services.autofix.verification import runs
 
@@ -67,6 +68,9 @@ class FakeGitHub:
         return {e["path"]: self.blobs[e["sha"]] for e in self.tree_entries}
 
 
+_REAL_HTTPX_CLIENT = httpx.Client
+
+
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "AUTOFIX_RUNS_DIR", str(tmp_path / "runs"))
@@ -92,9 +96,8 @@ def setup(tmp_path, monkeypatch):
 
     def use_github(remote: Dict[str, str]) -> FakeGitHub:
         gh = FakeGitHub(remote)
-        real_client = httpx.Client
         monkeypatch.setattr(apply_service.httpx, "Client",
-                            lambda **kw: real_client(transport=httpx.MockTransport(gh.handler), headers=kw.get("headers")))
+                            lambda **kw: _REAL_HTTPX_CLIENT(transport=httpx.MockTransport(gh.handler), headers=kw.get("headers")))
         return gh
 
     return make_run, use_github, local
@@ -161,3 +164,86 @@ def test_commit_keeps_remote_crlf_and_bootstraps_pyproject(setup):
     assert committed[TARGET] == PATCHED.replace("\n", "\r\n")
     assert '[dependency-groups]\ndev = ["pytest>=8"]' in committed["pyproject.toml"]
     assert any("pyproject" in n for n in result["notes"])
+
+
+def test_check_remote_base_match_states(setup, monkeypatch):
+    _, use_github, _ = setup
+    use_github({TARGET: BASE})
+    assert apply_service.check_remote_base_match("acme/shop", TARGET, BASE)["status"] == "matched"
+    assert apply_service.check_remote_base_match("acme/shop", TARGET, BASE + "# drifted")["status"] == "mismatch"
+    assert apply_service.check_remote_base_match("acme/shop", "src/missing.py", BASE)["status"] == "missing_remote"
+    monkeypatch.setattr(config, "GITHUB_PAT", "")
+    assert apply_service.check_remote_base_match("acme/shop", TARGET, BASE)["status"] == "skipped"
+
+
+def test_multi_file_apply_checks_all_base_hashes_and_commits_atomically(setup):
+    make_run, use_github, local = setup
+    secondary = "src/claims/helper.py"
+    sec_base = "def adjust(x):\n    return x\n"
+    sec_patched = "def adjust(x):\n    return max(x, 0)\n"
+    (local / secondary).write_text(sec_base, encoding="utf-8")
+
+    run_id = runs.new_run_id()
+    files = {TARGET: PATCHED, secondary: sec_patched, TEST_FILE: "def test_x():\n    assert True\n"}
+    for rel, text in files.items():
+        runs.save_repo_file(run_id, rel, text)
+    runs.write_run(run_id, {
+        "run_id": run_id,
+        "verification_level": "reproduced_and_fixed",
+        "target_file": TARGET,
+        "repo_path": str(local),
+        "base_sha256": hashlib.sha256(BASE.encode()).hexdigest(),
+        "base_sha256s": {
+            TARGET: hashlib.sha256(BASE.encode()).hexdigest(),
+            secondary: hashlib.sha256(sec_base.encode()).hexdigest(),
+        },
+        "files": sorted(files),
+        "test_file": TEST_FILE,
+        "applied": None,
+        "result": {"duration_ms": 1000, "tests": [], "gates": [], "summary_text": "ok"},
+    })
+
+    # Stale secondary file must be refused before any commit.
+    gh_stale = use_github({TARGET: BASE, secondary: sec_base + "# changed\n"})
+    with pytest.raises(ApplyRefused, match="helper.py"):
+        apply_verified_run(run_id, trace_id="t1", failing_component="compute_payout")
+    assert gh_stale.ref_updates == []
+
+    # Matching base hashes commit all files atomically.
+    gh_ok = use_github({TARGET: BASE, secondary: sec_base})
+    result = apply_verified_run(run_id, trace_id="t1", failing_component="compute_payout")
+    assert result["commit_sha"] == "commit1"
+    assert gh_ok.committed() == files
+    assert (local / secondary).read_text(encoding="utf-8") == sec_patched
+
+
+def test_get_pr_ci_status_outcomes(setup, monkeypatch):
+    def make_client(check_runs, statuses):
+        def handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path.endswith("/pulls/12"):
+                return httpx.Response(200, json={"head": {"sha": "abc1234"}})
+            if path.endswith("/check-runs"):
+                return httpx.Response(200, json={"check_runs": check_runs})
+            if path.endswith("/status"):
+                return httpx.Response(200, json={"statuses": statuses})
+            return httpx.Response(404)
+
+        monkeypatch.setattr(
+            apply_service.httpx,
+            "Client",
+            lambda **kw: _REAL_HTTPX_CLIENT(transport=httpx.MockTransport(handler), headers=kw.get("headers")),
+        )
+
+    make_client([{"name": "pytest", "status": "completed", "conclusion": "success", "html_url": ""}], [])
+    res = apply_service.get_pr_ci_status("acme/shop", pr_number=12)
+    assert res["status"] == "success" and res["sha"] == "abc1234"
+
+    make_client([{"name": "pytest", "status": "in_progress", "conclusion": None, "html_url": ""}], [])
+    assert apply_service.get_pr_ci_status("acme/shop", ref="abc1234")["status"] == "pending"
+
+    make_client([], [{"context": "ci/lint", "state": "failure", "target_url": ""}])
+    assert apply_service.get_pr_ci_status("acme/shop", ref="abc1234")["status"] == "failure"
+
+    make_client([], [])
+    assert apply_service.get_pr_ci_status("acme/shop", ref="abc1234")["status"] == "unknown"

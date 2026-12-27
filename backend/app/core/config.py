@@ -110,6 +110,14 @@ AUTOFIX_LLM_SUMMARY: bool = _clean(os.getenv("AUTOFIX_LLM_SUMMARY"), "1") not in
 # Verification runs (tests, patch, logs) are kept here until applied; oldest pruned past the limit
 AUTOFIX_RUNS_DIR: str = _clean(os.getenv("AUTOFIX_RUNS_DIR")) or str(_BACKEND_DIR / "data" / "autofix_runs")
 AUTOFIX_KEEP_RUNS: int = int(os.getenv("AUTOFIX_KEEP_RUNS", "100"))
+# Check remote dev base_sha256 before Vibe starts (skipped cleanly when PAT/repo is unset or offline)
+AUTOFIX_CHECK_REMOTE_BASE: bool = _clean(os.getenv("AUTOFIX_CHECK_REMOTE_BASE"), "1") not in ("0", "false", "no")
+# Maximum {file, function} symbols allowed when allow_multi_target=True
+AUTOFIX_MAX_ALLOWED_TARGETS: int = int(os.getenv("AUTOFIX_MAX_ALLOWED_TARGETS", "4"))
+# Fail the type_check gate on newly introduced mypy/pyright errors (pre-existing errors are ignored)
+AUTOFIX_TYPE_CHECK_BLOCKING: bool = _clean(os.getenv("AUTOFIX_TYPE_CHECK_BLOCKING"), "1") not in ("0", "false", "no")
+# Optional background post-merge verification interval in seconds (0 = disabled, use /check-prod)
+AUTOFIX_PROD_WATCH_INTERVAL_S: int = int(os.getenv("AUTOFIX_PROD_WATCH_INTERVAL_S", "0"))
 # ── Agent Instruction Evaluation (Route A: cloud agent fixes) ─────────────────
 # Candidate instructions are scored on a metric matrix before they reach the live agent.
 AGENT_EVAL_MAX_CASES: int = int(os.getenv("AGENT_EVAL_MAX_CASES", "12"))

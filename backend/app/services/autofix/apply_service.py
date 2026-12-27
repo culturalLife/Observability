@@ -68,6 +68,64 @@ def _remote_file(client: httpx.Client, owner: str, repo: str, path: str, ref: st
     return base64.b64decode(data.get("content", "")).decode("utf-8", errors="replace")
 
 
+def check_remote_base_match(
+    target_repo: Optional[str],
+    target_file: str,
+    local_code: str,
+    branch: str = BRANCH,
+) -> Dict[str, Any]:
+    """
+    Compares the local target file hash against `branch` on GitHub before Vibe starts.
+    Returns {"status": "matched" | "mismatch" | "missing_remote" | "skipped", "detail": str, ...}.
+    """
+    from app.core.config import DEFAULT_GITHUB_REPO, GITHUB_PAT
+    from app.services.autofix.fix_agent_service import _split_repo
+
+    repo_spec = (target_repo or DEFAULT_GITHUB_REPO or "").strip()
+    if not GITHUB_PAT or not repo_spec:
+        return {
+            "status": "skipped",
+            "detail": "Skipped: GITHUB_PAT or target repository is not configured.",
+        }
+    try:
+        owner, repo_name = _split_repo(repo_spec)
+    except Exception as exc:
+        return {"status": "skipped", "detail": f"Skipped: {exc}"}
+
+    local_hash = _sha256(local_code)
+    try:
+        with httpx.Client(timeout=15.0, headers=_headers(GITHUB_PAT)) as client:
+            remote = _remote_file(client, owner, repo_name, target_file, branch)
+    except Exception as exc:
+        log.warning("[apply_service] Pre-flight remote check skipped for %s@%s: %s", target_file, branch, exc)
+        return {"status": "skipped", "detail": f"Skipped: could not reach GitHub ({exc})."}
+
+    if remote is None:
+        return {
+            "status": "missing_remote",
+            "local_sha256": local_hash,
+            "detail": f"{target_file} does not exist on {owner}/{repo_name}@{branch}.",
+        }
+    remote_hash = _sha256(remote)
+    if remote_hash != local_hash:
+        return {
+            "status": "mismatch",
+            "local_sha256": local_hash,
+            "remote_sha256": remote_hash,
+            "detail": (
+                f"{target_file} differs from {owner}/{repo_name}@{branch} "
+                f"(local {local_hash[:8]} vs remote {remote_hash[:8]}). "
+                "Update the local checkout before verifying."
+            ),
+        }
+    return {
+        "status": "matched",
+        "local_sha256": local_hash,
+        "remote_sha256": remote_hash,
+        "detail": f"{target_file} matches {owner}/{repo_name}@{branch} ({local_hash[:8]}).",
+    }
+
+
 def commit_files(
     client: httpx.Client,
     owner: str,
@@ -168,29 +226,45 @@ def apply_verified_run(
     if target_file not in files:
         raise ApplyRefused(f"Run {run_id} has no patched copy of {target_file}.")
 
+    base_hashes: Dict[str, str] = dict(run.get("base_sha256s") or {})
+    if target_file not in base_hashes and run.get("base_sha256"):
+        base_hashes[target_file] = str(run["base_sha256"])
+    code_targets = [rel for rel in sorted(base_hashes) if rel in files] or [target_file]
+
     owner, repo_name = _split_repo(target_repo or DEFAULT_GITHUB_REPO)
     notes: List[str] = []
+    remote_crlf_map: Dict[str, bool] = {}
+    remote_hashes: Dict[str, str] = {}
     with httpx.Client(timeout=30.0, headers=_headers(GITHUB_PAT)) as client:
-        remote = _remote_file(client, owner, repo_name, target_file, BRANCH)
-        if remote is None:
-            raise ApplyRefused(f"{target_file} does not exist on {owner}/{repo_name}@{BRANCH}.")
-        remote_hash = _sha256(remote)
-        if remote_hash == _sha256(files[target_file]):
-            raise ApplyRefused(f"{target_file} on {BRANCH} already contains this fix.")
-        if remote_hash != run.get("base_sha256"):
-            parent_id = run.get("stacked_on")
-            if parent_id:
-                try:
-                    parent_applied = bool(runs.load_run(parent_id).get("applied"))
-                except (FileNotFoundError, ValueError):
-                    parent_applied = False
-                if not parent_applied:
-                    raise ApplyRefused(f"This fix was verified on top of run {parent_id}; apply that run first.")
-            raise ApplyRefused(
-                f"{target_file} on {BRANCH} changed since this fix was verified (or the local checkout at "
-                f"LOCAL_REPO_PATH differs from {BRANCH}). Update the local checkout and verify again, so the "
-                f"fix is tested against the code it will land on."
-            )
+        for rel in code_targets:
+            remote = _remote_file(client, owner, repo_name, rel, BRANCH)
+            if remote is None:
+                raise ApplyRefused(f"{rel} does not exist on {owner}/{repo_name}@{BRANCH}.")
+            remote_crlf_map[rel] = "\r\n" in remote
+            remote_hash = _sha256(remote)
+            remote_hashes[rel] = remote_hash
+            if rel == target_file and len(code_targets) == 1 and remote_hash == _sha256(files[rel]):
+                raise ApplyRefused(f"{rel} on {BRANCH} already contains this fix.")
+            expected_base = base_hashes.get(rel)
+            if expected_base and remote_hash != expected_base:
+                parent_id = run.get("stacked_on")
+                if parent_id:
+                    try:
+                        parent_applied = bool(runs.load_run(parent_id).get("applied"))
+                    except (FileNotFoundError, ValueError):
+                        parent_applied = False
+                    if not parent_applied:
+                        raise ApplyRefused(f"This fix was verified on top of run {parent_id}; apply that run first.")
+                raise ApplyRefused(
+                    f"{rel} on {BRANCH} changed since this fix was verified (or the local checkout at "
+                    f"LOCAL_REPO_PATH differs from {BRANCH}). Update the local checkout and verify again, so the "
+                    f"fix is tested against the code it will land on."
+                )
+        if len(code_targets) > 1 and all(
+            remote_hashes.get(rel) == _sha256(files[rel])
+            for rel in code_targets
+        ):
+            raise ApplyRefused(f"All target files on {BRANCH} already contain this fix.")
         if run.get("conftest_bootstrapped"):
             pyproject = _remote_file(client, owner, repo_name, "pyproject.toml", BRANCH)
             if pyproject is not None:
@@ -205,17 +279,21 @@ def apply_verified_run(
         message = (f"{title}\n\nTrace: {trace_id}\nComponent: {failing_component}\n"
                    f"Verification run: {run_id} ({level})\nTest: {run.get('test_file') or 'none'}")
         # Commit with the remote's line endings (a Windows checkout may have CRLF where git stores LF).
-        remote_crlf = "\r\n" in remote
         to_commit = {
-            rel: (_normalise(text).replace("\n", "\r\n") if rel == target_file and remote_crlf else _normalise(text))
+            rel: (_normalise(text).replace("\n", "\r\n") if remote_crlf_map.get(rel) else _normalise(text))
             for rel, text in files.items()
         }
         commit = commit_files(client, owner, repo_name, to_commit, message)
 
     local_written: List[str] = []
     local_root = Path(run.get("repo_path") or LOCAL_REPO_PATH)
-    local_target = local_root / target_file
-    if local_target.exists() and _sha256(local_target.read_text(encoding="utf-8", errors="replace")) == run.get("base_sha256"):
+    all_local_match = all(
+        (local_root / rel).exists()
+        and _sha256((local_root / rel).read_text(encoding="utf-8", errors="replace")) == base_hashes[rel]
+        for rel in code_targets
+        if rel in base_hashes
+    )
+    if all_local_match:
         for rel, text in files.items():
             if rel == "pyproject.toml":
                 continue  # built from the remote copy; the local one may have other edits
@@ -224,7 +302,7 @@ def apply_verified_run(
             dest.write_text(text, encoding="utf-8", newline="")
             local_written.append(rel)
     else:
-        notes.append(f"The local copy of {target_file} changed since verification; it was not overwritten. Pull {BRANCH}.")
+        notes.append(f"One or more local target files changed since verification; they were not overwritten. Pull {BRANCH}.")
 
     applied = {"commit_sha": commit["commit_sha"], "branch": BRANCH, "repo": f"{owner}/{repo_name}",
                "at": runs.now_iso(), "files": commit["files"]}
@@ -243,4 +321,97 @@ def apply_verified_run(
         "verification_run_id": run_id,
         "verification_level": level,
         "pr_section": run_evidence_markdown(run),
+    }
+
+
+def get_pr_merge_info(target_repo: Optional[str], pr_number: int) -> Dict[str, Any]:
+    """Reads merge state and head SHA for a GitHub pull request."""
+    from app.core.config import DEFAULT_GITHUB_REPO, GITHUB_PAT
+    from app.services.autofix.fix_agent_service import _split_repo
+
+    if not GITHUB_PAT:
+        raise MistralAPIError("GITHUB_PAT (or GITHUB_TOKEN) is not configured in .env.", origin="apply_service.get_pr_merge_info")
+    owner, repo_name = _split_repo(target_repo or DEFAULT_GITHUB_REPO)
+    with httpx.Client(timeout=20.0, headers=_headers(GITHUB_PAT)) as client:
+        data = _check(client.get(f"{_API}/repos/{owner}/{repo_name}/pulls/{pr_number}"), f"read PR #{pr_number}")
+    return {
+        "repo": f"{owner}/{repo_name}",
+        "pr_number": pr_number,
+        "state": data.get("state"),
+        "merged": bool(data.get("merged")),
+        "merged_at": data.get("merged_at"),
+        "head_sha": (data.get("head") or {}).get("sha"),
+        "html_url": data.get("html_url"),
+    }
+
+
+def get_pr_ci_status(
+    target_repo: Optional[str],
+    *,
+    ref: Optional[str] = None,
+    pr_number: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Reads GitHub Check Runs and combined commit status for a PR or commit SHA.
+    Returns {"status": "pending" | "success" | "failure" | "unknown", "sha": ..., "check_runs": [...], "statuses": [...]}.
+    """
+    from app.core.config import DEFAULT_GITHUB_REPO, GITHUB_PAT
+    from app.services.autofix.fix_agent_service import _split_repo
+
+    if not GITHUB_PAT:
+        raise MistralAPIError("GITHUB_PAT (or GITHUB_TOKEN) is not configured in .env.", origin="apply_service.get_pr_ci_status")
+    if not ref and pr_number is None:
+        raise ValueError("Provide either ref (commit SHA/branch) or pr_number.")
+
+    owner, repo_name = _split_repo(target_repo or DEFAULT_GITHUB_REPO)
+    sha = (ref or "").strip()
+    with httpx.Client(timeout=20.0, headers=_headers(GITHUB_PAT)) as client:
+        if not sha and pr_number is not None:
+            pr_data = _check(client.get(f"{_API}/repos/{owner}/{repo_name}/pulls/{pr_number}"), f"read PR #{pr_number}")
+            sha = str((pr_data.get("head") or {}).get("sha") or "")
+        if not sha:
+            return {"repo": f"{owner}/{repo_name}", "pr_number": pr_number, "sha": "", "status": "unknown", "check_runs": [], "statuses": []}
+        checks_resp = client.get(f"{_API}/repos/{owner}/{repo_name}/commits/{sha}/check-runs")
+        status_resp = client.get(f"{_API}/repos/{owner}/{repo_name}/commits/{sha}/status")
+        check_runs_raw = _check(checks_resp, f"read check-runs {sha[:7]}").get("check_runs", []) if checks_resp.status_code == 200 else []
+        status_json = _check(status_resp, f"read status {sha[:7]}") if status_resp.status_code == 200 else {}
+
+    check_runs = [
+        {
+            "name": cr.get("name"),
+            "status": cr.get("status"),
+            "conclusion": cr.get("conclusion"),
+            "html_url": cr.get("html_url"),
+        }
+        for cr in check_runs_raw
+        if isinstance(cr, dict)
+    ]
+    statuses = [
+        {
+            "context": st.get("context"),
+            "state": st.get("state"),
+            "target_url": st.get("target_url"),
+        }
+        for st in (status_json.get("statuses") or [])
+        if isinstance(st, dict)
+    ]
+
+    fail_conclusions = {"failure", "timed_out", "cancelled", "action_required", "startup_failure"}
+    overall = "unknown"
+    if any((cr.get("conclusion") or "") in fail_conclusions for cr in check_runs) or any(
+        st.get("state") in ("failure", "error") for st in statuses
+    ):
+        overall = "failure"
+    elif any(cr.get("status") != "completed" for cr in check_runs) or any(st.get("state") == "pending" for st in statuses):
+        overall = "pending"
+    elif check_runs or statuses:
+        overall = "success"
+
+    return {
+        "repo": f"{owner}/{repo_name}",
+        "pr_number": pr_number,
+        "sha": sha,
+        "status": overall,
+        "check_runs": check_runs,
+        "statuses": statuses,
     }

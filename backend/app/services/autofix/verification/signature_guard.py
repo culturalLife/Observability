@@ -201,3 +201,77 @@ def verify_rest_of_file_untouched(
 
     log.info("[signature_guard] Rest of file untouched outside '%s'.", function_name)
     return True, None
+
+
+def verify_signatures_for_functions(
+    before_source: str,
+    after_source: str,
+    function_names: List[str],
+) -> Tuple[bool, Optional[str]]:
+    """Runs verify_signature_invariance for every allowlisted function in one file."""
+    for fn in function_names:
+        ok, err = verify_signature_invariance(before_source, after_source, fn)
+        if not ok:
+            return False, err
+    return True, None
+
+
+def _skeleton_multi(tree: ast.Module, qualnames: List[str]) -> Tuple[List[ast.stmt], dict[str, list]]:
+    """Module body without imports and without bodies/decorators of every allowlisted function."""
+    tree = copy.deepcopy(tree)
+    decorators: dict[str, list] = {}
+    for qualname in qualnames:
+        node = _find_function_node(tree, qualname)
+        if node is not None:
+            decorators[qualname] = [ast.dump(d) for d in node.decorator_list]
+            placeholder: List[ast.stmt] = [ast.Pass()]
+            node.body, node.decorator_list = placeholder, []
+    return [n for n in tree.body if not isinstance(n, (ast.Import, ast.ImportFrom))], decorators  # type: ignore[return-value]
+
+
+def verify_rest_of_file_untouched_multi(
+    before_source: str,
+    after_source: str,
+    function_names: List[str],
+) -> Tuple[bool, Optional[str]]:
+    """
+    Enforces that the patch changes only the bodies of the allowlisted `function_names`.
+    Single-function lists delegate directly to `verify_rest_of_file_untouched`.
+    """
+    if len(function_names) == 1:
+        return verify_rest_of_file_untouched(before_source, after_source, function_names[0])
+    try:
+        tree_before = ast.parse(before_source)
+        tree_after = ast.parse(after_source)
+    except SyntaxError as exc:
+        return False, f"Source has syntax error: {exc}"
+
+    missing = [fn for fn in function_names if _find_function_node(tree_before, fn) is None]
+    if missing:
+        return False, f"Allowlisted function(s) not defined in the original file: {missing}."
+
+    before, dec_before = _skeleton_multi(tree_before, function_names)
+    after, dec_after = _skeleton_multi(tree_after, function_names)
+    used = set().union(*(_bound_names(n) for n in before)) if before else set()
+    kept = [n for n in after if not (_bound_names(n) and not _bound_names(n) & used)]
+
+    dumps_before = [ast.dump(n) for n in before]
+    dumps_kept = [ast.dump(n) for n in kept]
+    problems = [f"{_node_label(n)} was removed or modified" for n in before if ast.dump(n) not in dumps_kept]
+    problems += [f"{_node_label(n)} was added or replaces an existing name" for n in kept if ast.dump(n) not in dumps_before]
+    if not problems and dumps_before != dumps_kept:
+        problems.append("top-level statements were reordered")
+    for fn in function_names:
+        if fn in dec_after and dec_before.get(fn) != dec_after.get(fn):
+            problems.append(f"decorators of '{fn}' changed")
+
+    if problems:
+        shown = "; ".join(problems[:8]) + (f"; and {len(problems) - 8} more" if len(problems) > 8 else "")
+        allowed_txt = ", ".join(f"'{fn}'" for fn in function_names)
+        return False, (
+            f"Only the bodies of {allowed_txt} may change, but: {shown}. "
+            "Restore them exactly and edit only the allowlisted function bodies."
+        )
+
+    log.info("[signature_guard] Rest of file untouched outside %s.", function_names)
+    return True, None

@@ -1912,6 +1912,8 @@ export type FixStatus =
   | "verification_unverified"
   | "committed"
   | "pr_open"
+  | "verified_in_prod"
+  | "regressed"
   | "applied"
   | "rolled_back"
   | "dismissed"
@@ -1976,6 +1978,16 @@ export interface FixRecord {
     at: string;
   } | null;
   pr: { url: string | null; number: number | null; title: string | null; at: string } | null;
+  prod_verification?: {
+    checked_at: string;
+    pr_merged: boolean;
+    merged_at: string | null;
+    traces_checked: number;
+    matching_failures: number;
+    sample_trace_ids: string[];
+    verdict: string;
+    detail: string | null;
+  } | null;
   agent_fix_id: string | null;
   agent_version: { applied_version: number | null; previous_version: number | null } | null;
   dismiss_reason: string | null;

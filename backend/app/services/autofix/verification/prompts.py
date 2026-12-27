@@ -79,6 +79,7 @@ def build_brief(
     replay_summary: Dict[str, Any],
     expected: Dict[str, Any],
     pytest_cmd: str,
+    allowed_targets: Optional[List[Dict[str, str]]] = None,
 ) -> str:
     """Full context for both roles, written to .autofix/brief.md."""
     exc_line = replay_summary.get("exception") or "none recorded"
@@ -91,6 +92,12 @@ def build_brief(
         f"- Target: `{module_path}.{function_name}` in `{target_file}`",
         f"- Kind: **{kind}**" + (f" (latency type {expected.get('latency_type')})" if expected.get("latency_type") else ""),
         f"- Production exception: {exc_line}" + (f" at {loc.get('file')}:{loc.get('line')} in {loc.get('function')}" if loc else ""),
+    ]
+    if allowed_targets and len(allowed_targets) > 1:
+        parts.append("- Allowlisted targets for this fix:")
+        for t in allowed_targets:
+            parts.append(f"  - `{t['file']}` → `{t['function']}`")
+    parts += [
         "",
         "## Diagnosis",
         root_cause.strip() or "(none)",
@@ -185,6 +192,7 @@ def fixer_prompt(
     attempt: int,
     reproduced: bool,
     feedback: str = "",
+    allowed_targets: Optional[List[Dict[str, str]]] = None,
 ) -> str:
     tests_line = " ".join(test_ids) if test_ids else "tests/autofix/"
     proof = ("The listed tests reproduce the defect: they fail now and must pass after your fix."
@@ -195,14 +203,27 @@ def fixer_prompt(
     if feedback:
         feedback_block = (f"\nATTEMPT {attempt - 1} WAS REJECTED (the file has been reset to the original):\n"
                           f"{feedback[:6000]}\n")
+    if allowed_targets and len(allowed_targets) > 1:
+        target_list = ", ".join(f"`{t['file']}:{t['function']}`" for t in allowed_targets)
+        task_line = f"TASK: fix the defect by editing only the allowlisted function bodies: {target_list}."
+        scope_rule = (
+            f"1. Edit ONLY these allowlisted targets (you may add imports at the top of those files): {target_list}. "
+            "Do not create files. The tests under tests/autofix/ are read-only and must not be changed."
+        )
+    else:
+        task_line = f"TASK: fix the defect by editing the body of `{function_name}` in `{target_file}`."
+        scope_rule = (
+            f"1. Edit ONLY `{target_file}`, and inside it only the body of `{function_name}` "
+            "(you may add imports at the top). Do not create files. The tests under tests/autofix/ are read-only and must not be changed."
+        )
     return f"""{_header("fixer", target_file=target_file, function=function_name, module=module_path, attempt=attempt)}
 
 You are the FIXER of an automated bug-fix pipeline. Read `.autofix/brief.md` first (diagnosis, recommended fix, recorded production data).
 
-TASK: fix the defect by editing the body of `{function_name}` in `{target_file}`.
+{task_line}
 
 RULES
-1. Edit ONLY `{target_file}`, and inside it only the body of `{function_name}` (you may add imports at the top). Do not create files. The tests under tests/autofix/ are read-only and must not be changed.
+{scope_rule}
 2. Keep the signature exactly as is: same parameters, same order, same defaults, same async/sync. Keep decorators.
 3. Fix the default execution path; do not hide the defect behind a new flag or a broad `except Exception: pass`.
 4. {proof}

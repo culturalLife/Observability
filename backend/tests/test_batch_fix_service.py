@@ -104,3 +104,56 @@ def test_batch_propose_route_returns_input_order():
     proposals = res.json()["proposals"]
     assert [p["error_index"] for p in proposals] == [1, 2, 3]
     assert [p["trace_id"] for p in proposals] == ["t1", "t2", "t3"]
+
+
+def test_batch_propose_routes_cloud_agents_to_route_a():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    v2_id = "123e4567-e89b-12d3-a456-426614174000"
+    v2_id_2 = "223e4567-e89b-12d3-a456-426614174000"
+
+    def fake_code_propose(sub_batch, target_repo=None):
+        return [{
+            "trace_id": e["trace_id"], "failing_component": e["failing_component"],
+            "error_index": e["error_index"], "target_file": e["target_file"],
+        } for e in sub_batch]
+
+    mock_svc = MagicMock()
+
+    def fake_route_a(**kwargs):
+        if kwargs["target_agent_id"] == v2_id:
+            return {
+                "phase": "proposal", "agent_fix_id": "af-1", "target_agent_id": v2_id,
+                "failing_component": kwargs["failing_component"], "target_file": f"agent:{v2_id}",
+            }
+        return {
+            "phase": "proposal", "error": "agent unreachable", "target_agent_id": v2_id_2,
+            "failing_component": kwargs["failing_component"],
+        }
+
+    mock_svc.propose_autofix.side_effect = fake_route_a
+    errors = [
+        {"trace_id": "t1", "failing_component": "fn_a", "custom_file_path": "src/a.py"},
+        {"trace_id": "t2", "failing_component": "AgentOne", "target_agent_id": v2_id},
+        {"trace_id": "t3", "failing_component": "AgentTwo", "target_agent_id": v2_id_2},
+    ]
+    with patch("app.services.autofix.batch_fix_service.propose_fix_batch", side_effect=fake_code_propose), \
+         patch("app.api.v1.routes.gitops.get_gitops_service", return_value=mock_svc), \
+         patch("app.services.autofix.fix_history.record_proposal", return_value={"id": "h1"}) as mock_rec, \
+         patch("app.services.autofix.fix_history.record_error", return_value=None) as mock_err:
+        res = TestClient(app).post(
+            "/api/gitops/batch-propose",
+            json={"errors": errors, "source": "token_efficiency"},
+        )
+
+    assert res.status_code == 200, res.text
+    proposals = res.json()["proposals"]
+    assert [p["error_index"] for p in proposals] == [1, 2, 3]
+    assert proposals[1]["agent_fix_id"] == "af-1"
+    assert proposals[2]["error"] == "agent unreachable"
+    assert mock_svc.propose_autofix.call_count == 2
+    assert all(c.kwargs["source"] == "token_efficiency" for c in mock_svc.propose_autofix.call_args_list)
+    assert mock_rec.call_count == 1
+    assert mock_err.call_count == 1

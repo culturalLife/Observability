@@ -20,13 +20,22 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
+from pydantic import BaseModel, Field
+
 from app.repositories import autofix_history_repository as repo
 from app.repositories.autofix_history_repository import InvalidTransitionError
 from app.schemas.autofix_history import DismissFixRequest
 from app.services.autofix import fix_history
+from app.services.autofix.post_merge_verifier import verify_open_records
 
 log = logging.getLogger("mistral_obs.routes.autofix_history")
 router = APIRouter(prefix="/autofix/history", tags=["Auto-Fix History"])
+
+
+class CheckProdRequest(BaseModel):
+    record_id: Optional[str] = Field(default=None, description="Optional single history record id to check")
+    min_traces: int = Field(default=3, ge=1, le=100, description="Minimum post-merge traces before verified_in_prod")
+    lookback_hours: int = Field(default=72, ge=1, le=720, description="Hours of spans to search")
 
 
 @router.get("", response_model=List[Dict[str, Any]])
@@ -56,6 +65,22 @@ def dismiss_fix(body: DismissFixRequest):
     if not record:
         raise HTTPException(status_code=404, detail="This fix has no history record.")
     return record
+
+
+@router.post("/check-prod", response_model=Dict[str, Any])
+def check_prod_verification(body: CheckProdRequest):
+    """Checks merged Auto-Fix PRs against post-merge traces and marks verified_in_prod or regressed."""
+    try:
+        return verify_open_records(
+            record_id=body.record_id,
+            min_traces=body.min_traces,
+            lookback_hours=body.lookback_hours,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        log.error("[autofix_history] check-prod failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Post-merge check failed: {exc}") from exc
 
 
 @router.get("/{record_id}", response_model=Dict[str, Any])

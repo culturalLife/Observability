@@ -132,40 +132,71 @@ def find_file(
     )
 
 
+def _match_frame_to_repo_file(frame_file: str, repo_files: List[str]) -> Optional[str]:
+    """Matches a production stack frame path to a unique repo-relative file path."""
+    path = str(frame_file or "").replace("\\", "/")
+    if not path or path.startswith("<") or "site-packages" in path or "/lib/python" in path:
+        return None
+    parts = path.strip("/").split("/")
+    for i in range(len(parts)):  # longest trailing path first
+        tail = "/".join(parts[i:])
+        hits = [f for f in repo_files if f == tail or f.endswith("/" + tail)]
+        if hits:
+            return hits[0] if len(hits) == 1 else None
+    return None
+
+
+def targets_from_frames(
+    frames: List[Dict[str, Any]],
+    repo_path: Optional[str] = None,
+    max_targets: int = 4,
+) -> List[Dict[str, str]]:
+    """
+    Unique repo-relative {"file", "function"} pairs resolved from stack frames, innermost first.
+    Frames that match zero or multiple repository files are skipped.
+    """
+    from app.services.autofix.verification.signature_guard import resolve_qualname
+
+    root = Path(repo_path or LOCAL_REPO_PATH).resolve()
+    repo_files = list_python_files("", repo_path)
+    out: List[Dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    source_cache: Dict[str, str] = {}
+    for frame in reversed(frames or []):
+        if len(out) >= max(1, max_targets):
+            break
+        rel = _match_frame_to_repo_file(str(frame.get("file") or ""), repo_files)
+        if not rel:
+            continue
+        if rel not in source_cache:
+            source_cache[rel] = (root / rel).read_text(encoding="utf-8", errors="replace")
+        qualname = resolve_qualname(source_cache[rel], str(frame.get("function") or ""))
+        if not qualname or (rel, qualname) in seen:
+            continue
+        seen.add((rel, qualname))
+        out.append({"file": rel, "function": qualname})
+    return out
+
+
 def target_from_frames(frames: List[Dict[str, Any]], repo_path: Optional[str] = None) -> Optional[Tuple[str, Dict[str, Any]]]:
     """
     (file, callable_metadata) for the innermost stack frame that points into this repository,
     or None. Frames come from the production stack trace, so their paths are matched to repo
     files by their trailing path; a path that matches several files is skipped.
     """
-    from app.services.autofix.verification.signature_guard import resolve_qualname
-
     root = Path(repo_path or LOCAL_REPO_PATH).resolve()
-    repo_files = list_python_files("", repo_path)
-    for frame in reversed(frames or []):
-        path = str(frame.get("file") or "").replace("\\", "/")
-        if not path or path.startswith("<") or "site-packages" in path or "/lib/python" in path:
-            continue
-        parts = path.strip("/").split("/")
-        hits: List[str] = []
-        for i in range(len(parts)):  # longest trailing path first
-            tail = "/".join(parts[i:])
-            hits = [f for f in repo_files if f == tail or f.endswith("/" + tail)]
-            if hits:
-                break
-        if len(hits) != 1:
-            continue
-        source = (root / hits[0]).read_text(encoding="utf-8", errors="replace")
-        qualname = resolve_qualname(source, str(frame.get("function") or ""))
-        if qualname:
-            return hits[0], {
-                "function_name": qualname,
-                "module_path": _file_path_to_module(hits[0]),
-                "is_async": bool(re.search(rf"async\s+def\s+{re.escape(qualname.rsplit('.', 1)[-1])}\b", source)),
-                "target_type": "workflow_activity",
-                "file_path": hits[0],
-            }
-    return None
+    matches = targets_from_frames(frames, repo_path=repo_path, max_targets=1)
+    if not matches:
+        return None
+    rel, qualname = matches[0]["file"], matches[0]["function"]
+    source = (root / rel).read_text(encoding="utf-8", errors="replace")
+    return rel, {
+        "function_name": qualname,
+        "module_path": _file_path_to_module(rel),
+        "is_async": bool(re.search(rf"async\s+def\s+{re.escape(qualname.rsplit('.', 1)[-1])}\b", source)),
+        "target_type": "workflow_activity",
+        "file_path": rel,
+    }
 
 
 # ── Internal Search Helpers ───────────────────────────────────────────────────

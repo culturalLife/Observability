@@ -256,8 +256,8 @@ Visit **`http://localhost:5173`** to access the Auto-Fix Studio.
 
 ## 📜 Documentation Index
 
-* [🏛️ Backend System Architecture & Sequence Diagrams](docs/architecture/BACKEND_SYSTEM_ARCHITECTURE_DIAGRAM.md)
-* [⚡ Mistral Vibe Activation & CLI Specification](docs/backend/vibe/MISTRAL_VIBE_ACTIVATION_SPECIFICATION.md)
 * [🛠️ Auto-Fix Explained (Route B, batch, setup)](docs/AUTOFIX_EXPLAINED.md)
+* [🧪 Route B Pytest Verification Engine](docs/backend/autofix/PYTEST_VERIFICATION_ENGINE.md)
 * [🤖 How Route A Works (agent instruction fix)](docs/backend/autofix/ROUTE_A_HOW_IT_WORKS.md)
 * [📖 Complete Platform Knowledge Base](docs/README.md)
+* [🗄️ Archived docs (historical only)](docs/archive/)

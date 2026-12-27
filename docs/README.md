@@ -18,16 +18,14 @@ Older plans, audits, reviews, journals and specs that no longer match the code a
 | Document | What it covers |
 |---|---|
 | [AUTOFIX_EXPLAINED.md](AUTOFIX_EXPLAINED.md) | Auto-Fix from zero: detection, Route B (test-first code fixes with the pytest engine: trace replay, reproduction test, fixer, gates, commit) in depth, batch mode, reference tables and setup on a new machine |
+| [backend/autofix/PYTEST_VERIFICATION_ENGINE.md](backend/autofix/PYTEST_VERIFICATION_ENGINE.md) | Route B deep dive: sandbox, replay bundle, calibration, frozen tests, deterministic gates and apply |
 | [backend/autofix/ROUTE_A_HOW_IT_WORKS.md](backend/autofix/ROUTE_A_HOW_IT_WORKS.md) | Route A step by step: fixing a cloud agent's instructions with candidates, the metric matrix, gates and DSPy/GEPA |
-| [architecture/BACKEND_SYSTEM_ARCHITECTURE_DIAGRAM.md](architecture/BACKEND_SYSTEM_ARCHITECTURE_DIAGRAM.md) | System diagrams: services, routes, Route A vs Route B, end-to-end sequence |
 
 ## Auto-Fix
 
 | Document | What it covers |
 |---|---|
 | [backend/autofix/AGENT_INSTRUCTION_FIX_V2.md](backend/autofix/AGENT_INSTRUCTION_FIX_V2.md) | Route A v2 design summary: endpoints, metric groups, decision rule, settings |
-| [backend/autofix/token_efficiency_and_autofix_architecture.md](backend/autofix/token_efficiency_and_autofix_architecture.md) | How token-efficiency findings feed into Auto-Fix |
-| [backend/vibe/VIBE_TOOL_REFERENCE.md](backend/vibe/VIBE_TOOL_REFERENCE.md) | The tools the Vibe CLI agent can call |
 
 ## Judges and trace evaluation
 

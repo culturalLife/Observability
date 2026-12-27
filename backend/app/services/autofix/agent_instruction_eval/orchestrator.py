@@ -125,6 +125,7 @@ def propose(
     anomaly_category: str = "OTHER",
     eval_summary: Optional[List[Dict[str, Any]]] = None,
     prerequisites: Optional[Dict[str, Any]] = None,
+    source: str = "scan",
 ) -> Dict[str, Any]:
     """Fetches the agent, settles the diagnosis, extracts real inputs and generates candidates."""
     if not is_cloud_agent_id(agent_id):
@@ -182,7 +183,7 @@ def propose(
         "rolled_back": None,
     })
 
-    entry = fix_history.record_agent_proposal(record)
+    entry = fix_history.record_agent_proposal(record, source=source)
     if entry:
         record = store.update_record(record["id"], {"history_entry_id": entry["id"]}) or record
     return record

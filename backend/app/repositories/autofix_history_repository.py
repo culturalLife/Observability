@@ -45,6 +45,8 @@ STATUSES = (
     "verification_unverified",  # patch passed every gate, but no test reproduced the defect
     "committed",        # code fix committed to the dev branch
     "pr_open",          # the dev -> main PR containing the commit is open
+    "verified_in_prod", # post-merge traces checked with no matching defect
+    "regressed",        # post-merge trace reproduced the defect after merge
     "applied",          # agent instructions uploaded to the live agent (Route A)
     "rolled_back",      # Route A: the previous agent version was restored
     "dismissed",
@@ -52,7 +54,7 @@ STATUSES = (
 )
 
 # Once a record reaches one of these, proposing the same fix again starts a new record.
-SHIPPED = frozenset({"committed", "pr_open", "applied"})
+SHIPPED = frozenset({"committed", "pr_open", "verified_in_prod", "applied"})
 
 _FROM_WORKING = frozenset(
     {"proposed", "verification_passed", "verification_failed", "verification_unverified",
@@ -68,7 +70,9 @@ TRANSITIONS: Dict[str, frozenset] = {
     "error": _FROM_WORKING,
     "dismissed": frozenset({"proposed"}),
     "committed": frozenset({"committed", "pr_open"}),
-    "pr_open": frozenset({"pr_open"}),
+    "pr_open": frozenset({"pr_open", "verified_in_prod", "regressed"}),
+    "verified_in_prod": frozenset({"verified_in_prod", "regressed"}),
+    "regressed": frozenset({"proposed", "verified_in_prod", "regressed"}),
     "applied": frozenset({"rolled_back"}),
     "rolled_back": frozenset(
         {"proposed", "verification_passed", "verification_failed", "verification_unverified",
@@ -79,7 +83,7 @@ TRANSITIONS: Dict[str, frozenset] = {
 # Top-level fields transition() may set. Identity, status, attempts and events are managed here.
 _UPDATABLE_FIELDS = frozenset(
     {"target", "target_agent_id", "patch_type", "proposal", "verification", "commit", "pr",
-     "agent_fix_id", "agent_version", "dismiss_reason"}
+     "prod_verification", "agent_fix_id", "agent_version", "dismiss_reason"}
 )
 
 

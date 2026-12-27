@@ -99,3 +99,95 @@ def diff_size(unified_diff: str) -> int:
         1 for line in unified_diff.splitlines()
         if (line.startswith("+") and not line.startswith("+++")) or (line.startswith("-") and not line.startswith("---"))
     )
+
+
+def _type_checker_command() -> Optional[tuple[str, List[str]]]:
+    """Returns ('mypy', cmd) or ('pyright', cmd), or None if neither is installed."""
+    mypy = shutil.which("mypy")
+    if mypy:
+        return ("mypy", [mypy])
+    pyright = shutil.which("pyright")
+    if pyright:
+        return ("pyright", [pyright])
+    return None
+
+
+def _parse_mypy_output(text: str) -> List[Dict[str, Any]]:
+    findings: List[Dict[str, Any]] = []
+    for line in text.splitlines():
+        if ": error:" not in line:
+            continue
+        parts = line.split(":", 3)
+        line_no = int(parts[1]) if len(parts) > 1 and parts[1].strip().isdigit() else None
+        msg = parts[3].strip() if len(parts) > 3 else line.strip()
+        code = "mypy"
+        if msg.endswith("]") and "[" in msg:
+            bracket = msg.rfind("[")
+            code = msg[bracket + 1:-1].strip() or "mypy"
+            msg = msg[:bracket].strip()
+        findings.append({"tool": "mypy", "code": code, "message": msg, "line": line_no})
+    return findings
+
+
+def _parse_pyright_output(text: str) -> Optional[List[Dict[str, Any]]]:
+    start = text.find("{")
+    if start < 0:
+        return None
+    try:
+        payload = json.loads(text[start:])
+    except ValueError:
+        return None
+    diags = payload.get("generalDiagnostics") or []
+    return [
+        {
+            "tool": "pyright",
+            "code": str(d.get("rule") or d.get("severity") or "pyright"),
+            "message": str(d.get("message") or "").splitlines()[0].strip(),
+            "line": ((d.get("range") or {}).get("start") or {}).get("line"),
+        }
+        for d in diags
+        if isinstance(d, dict) and str(d.get("severity") or "").lower() == "error"
+    ]
+
+
+def type_findings(sandbox_dir: Path, target_file: str, env: Optional[Dict[str, str]] = None) -> Optional[List[Dict[str, Any]]]:
+    """Type-checker errors for one file (mypy preferred, else pyright), or None if unavailable."""
+    found = _type_checker_command()
+    if not found:
+        return None
+    tool, cmd = found
+    if tool == "mypy":
+        res = run_process(
+            [*cmd, "--no-color-output", "--no-error-summary", "--ignore-missing-imports", target_file],
+            cwd=sandbox_dir, env=env, timeout_s=120,
+        )
+        return _parse_mypy_output(res.output)
+    res = run_process(
+        [*cmd, "--outputjson", target_file],
+        cwd=sandbox_dir, env=env, timeout_s=120,
+    )
+    parsed = _parse_pyright_output(res.output)
+    if parsed is None:
+        log.info("[static_checks] pyright output could not be parsed: %s", res.output[-300:])
+    return parsed
+
+
+def type_regressions(
+    before: Optional[List[Dict[str, Any]]],
+    after: Optional[List[Dict[str, Any]]],
+    *,
+    blocking: bool = True,
+) -> Dict[str, Any]:
+    """Type errors introduced by the patch (compared by code + message, ignoring line moves)."""
+    if before is None or after is None:
+        return {"passed": True, "skipped": True, "new": [], "blocking": []}
+    key = lambda f: (f.get("code"), f.get("message"))  # noqa: E731
+    remaining = Counter(key(f) for f in before)
+    new: List[Dict[str, Any]] = []
+    for f in after:
+        k = key(f)
+        if remaining[k] > 0:
+            remaining[k] -= 1
+        else:
+            new.append(f)
+    return {"passed": (not new) if blocking else True, "skipped": False, "new": new, "blocking": new if blocking else []}
