@@ -57,6 +57,7 @@ def build_verification_verdict(
     attempts: int = 0,
     error: Optional[str] = None,
     warnings: Optional[List[str]] = None,
+    routing: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     The result of one verification run.
@@ -127,4 +128,5 @@ def build_verification_verdict(
         "combined_logs": summary_text,
         "root_cause": root_cause,
         "auto_committed": False,
+        "routing": routing,
     }

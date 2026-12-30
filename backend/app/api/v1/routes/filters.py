@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from app.core.exceptions import MistralAPIError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError
 from app.services.telemetry.filters import filter_options
 from app.services.telemetry.trace_service import get_raw_traces
 
@@ -18,7 +18,7 @@ router = APIRouter()
 
 
 @router.get("/filters", tags=["Filters"])
-async def filters() -> dict[str, Any]:
+def filters() -> dict[str, Any]:
     """
     Returns the environments and models seen on recent traces.
 
@@ -27,6 +27,8 @@ async def filters() -> dict[str, Any]:
     """
     try:
         return {"status": "ok", **filter_options(get_raw_traces())}
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

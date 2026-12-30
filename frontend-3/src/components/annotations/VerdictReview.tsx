@@ -15,13 +15,15 @@ import {
   useRecheckAnnotation,
   useSaveAnnotation,
 } from "@/api/queries";
-import { NoteActions, RatingButtons, ReviewMeta } from "@/components/annotations/ReviewControls";
+import { NoteActions, OtherReviews, RatingButtons, ReviewMeta } from "@/components/annotations/ReviewControls";
 import { RelTime, absTime } from "@/components/shared/primitives";
+import { useAuth } from "@/context/auth-context";
 import {
   RATING_LABEL,
   errorText,
   noteCls,
   parseCorrectedVerdict,
+  reviewsOf,
   sameVerdict,
   verdictChoices,
   wantsNote,
@@ -39,26 +41,27 @@ interface VerdictReviewProps {
 }
 
 /**
- * A reviewer's rating of one judge verdict. Partial or Disagree opens a note and a picker for the
+ * The user's rating of one judge verdict, and those of other reviewers. Partial or Disagree opens a note and a picker for the
  * verdict the reviewer thinks is right. "Re-run judge" asks the same judge again with the note;
  * the answer is shown beside the original and the reviewer's, never in place of them.
  */
 export function VerdictReview({ executionId, traceId, entry, judge }: VerdictReviewProps) {
+  const { user, can } = useAuth();
   const { data: annotations } = useAnnotations();
   const save = useSaveAnnotation();
   const recheck = useRecheckAnnotation();
   const remove = useDeleteAnnotation();
 
-  const annotation = useMemo(
+  const reviews = useMemo(
     () =>
-      annotations?.find(
-        (a) =>
-          a.target_type === "judge_verdict" &&
-          a.target_id === executionId &&
-          a.sub_id === entry.judge_id,
-      ) as Annotation<VerdictSnapshot> | undefined,
-    [annotations, executionId, entry.judge_id],
+      reviewsOf(
+        annotations,
+        { type: "judge_verdict", id: executionId, subId: entry.judge_id },
+        user?.email,
+      ),
+    [annotations, executionId, entry.judge_id, user?.email],
   );
+  const annotation = reviews.mine as Annotation<VerdictSnapshot> | undefined;
   const choices = verdictChoices(judge);
 
   const [editing, setEditing] = useState(false);
@@ -123,6 +126,18 @@ export function VerdictReview({ executionId, traceId, entry, judge }: VerdictRev
 
   const hasNote = Boolean(current?.comment) || wantsNote(current?.rating);
   const error = errorText(save.error) || errorText(recheck.error) || errorText(remove.error);
+  const others = (
+    <OtherReviews
+      reviews={reviews.others}
+      onRemove={user?.role.is_admin ? (id) => remove.mutate(id) : undefined}
+      removing={remove.isPending}
+    />
+  );
+
+  if (!can("annotations:write")) {
+    const all = annotation ? [annotation, ...reviews.others] : reviews.others;
+    return <OtherReviews reviews={all} removing={false} />;
+  }
 
   return (
     <div className="mt-2 space-y-2 border-t border-border/50 pt-2 text-xs text-foreground">
@@ -223,6 +238,8 @@ export function VerdictReview({ executionId, traceId, entry, judge }: VerdictRev
       )}
 
       {current?.recheck && <RecheckComparison annotation={current} />}
+
+      {others}
 
       {error && <p className="text-destructive">{error}</p>}
     </div>

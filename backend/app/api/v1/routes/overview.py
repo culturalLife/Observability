@@ -17,14 +17,14 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import MistralAPIError, SparkPipelineError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError, SparkPipelineError
 from app.services.telemetry.overview_service import get_overview
 
 router = APIRouter()
 
 
 @router.get("/overview", tags=["Overview"])
-async def overview(
+def overview(
     refresh: bool = Query(False, description="Force bypass the cache and rerun the pipeline"),
     hours: int = Query(24, ge=1, le=720, description="Aggregate window in hours (1–720). Raw 30-day cache is reused."),
     model: str | None = Query(None, description="Filter to a specific model name, e.g. mistral-large-latest"),
@@ -53,6 +53,8 @@ async def overview(
         result = get_overview(hours=hours, model=model, force_refresh=refresh, environment=environment)
         return {"status": "success", **result}
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         status_code = 503 if "zero traces" not in str(exc) else 204
         raise HTTPException(status_code=status_code, detail=str(exc)) from exc

@@ -20,6 +20,9 @@ dependencies = [
     "umap-learn>=0.5.12",
     "mistralai-agents>=1.2.1",
     "jinja2>=3.1",
+    "sqlalchemy>=2.0",
+    "bcrypt>=4.2",
+    "nemo-switchyard>=0.4.0",
 ]
 
 [project.optional-dependencies]
@@ -44,3 +47,4 @@ extend-immutable-calls = ["fastapi.Query", "fastapi.Depends", "fastapi.Body", "f
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["real_auth: use the real sign-in instead of a test administrator"]

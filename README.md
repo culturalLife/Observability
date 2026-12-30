@@ -240,6 +240,7 @@ observability-auto-fix/
 cd backend
 cp .env.example .env
 # Set MISTRAL_API_KEY, GITHUB_PAT, LOCAL_REPO_PATH in .env
+# Set ADMIN_EMAIL and ADMIN_PASSWORD: the first start creates this administrator account
 uv run uvicorn main:app --reload --port 8000
 ```
 
@@ -250,7 +251,8 @@ npm install
 npm run dev
 ```
 
-Visit **`http://localhost:5173`** to access the Auto-Fix Studio.
+Visit **`http://localhost:5173`** to access the Auto-Fix Studio. Sign in with the administrator account, then add the
+other users on the page **Users and roles**.
 
 ---
 

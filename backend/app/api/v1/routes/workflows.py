@@ -21,14 +21,14 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import ExecutionNotFoundError, MistralAPIError
+from app.core.exceptions import ExecutionNotFoundError, MistralAPIError, MistralRateLimitError
 from app.services.telemetry.workflow_service import get_execution, get_metrics, get_workflows_list
 
 router = APIRouter()
 
 
 @router.get("/workflows", tags=["Workflows"])
-async def list_workflows(
+def list_workflows(
     workflow_name: str | None = Query(None, description="Filter executions by workflow name"),
     status: str | None = Query(None, description="Filter executions by status (RUNNING, COMPLETED, FAILED, ...)"),
     page_size: int = Query(50, ge=1, le=200),
@@ -48,6 +48,8 @@ async def list_workflows(
     try:
         return get_workflows_list(workflow_name=workflow_name, status=status, page_size=page_size)
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -56,7 +58,7 @@ async def list_workflows(
 
 
 @router.get("/workflows/metrics/{workflow_name}", tags=["Workflows"])
-async def workflow_metrics(workflow_name: str) -> dict[str, Any]:
+def workflow_metrics(workflow_name: str) -> dict[str, Any]:
     """
     Returns execution metrics for a specific workflow name.
 
@@ -66,6 +68,8 @@ async def workflow_metrics(workflow_name: str) -> dict[str, Any]:
     try:
         return get_metrics(workflow_name)
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -74,7 +78,7 @@ async def workflow_metrics(workflow_name: str) -> dict[str, Any]:
 
 
 @router.get("/workflows/{execution_id}", tags=["Workflows"])
-async def get_workflow_execution(execution_id: str) -> dict[str, Any]:
+def get_workflow_execution(execution_id: str) -> dict[str, Any]:
     """
     Returns full detail for a single workflow execution — span tree, agent graph, events.
     """
@@ -84,6 +88,8 @@ async def get_workflow_execution(execution_id: str) -> dict[str, Any]:
     except ExecutionNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -92,7 +98,7 @@ async def get_workflow_execution(execution_id: str) -> dict[str, Any]:
 
 
 @router.post("/workflows/{execution_id}/eval", tags=["Workflows"])
-async def evaluate_workflow(
+def evaluate_workflow(
     execution_id: str,
     payload: dict[str, Any],
 ) -> dict[str, Any]:
@@ -111,6 +117,8 @@ async def evaluate_workflow(
     except ExecutionNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

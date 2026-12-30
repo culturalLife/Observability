@@ -306,7 +306,7 @@ def test_with_human_review_attaches_verdict_reviews_and_puts_the_fix_note_first(
     assert "validate the claim id first" in findings[0]["analysis"]
     assert findings[0]["verdict"].startswith("N/A")  # scored as not applicable, never as a failing judge
     assert findings[1]["human_review"] == {
-        "rating": "disagree", "corrected_verdict": "GOAL_ACHIEVED", "comment": "Approved on retry.", "author": "user 1",
+        "rating": "disagree", "corrected_verdict": "GOAL_ACHIEVED", "comment": "Approved on retry.",
     }
     assert "human_review" not in findings[2]
 

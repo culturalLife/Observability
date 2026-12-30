@@ -2,7 +2,7 @@ import { Check, Minus, Trash2, X } from "lucide-react";
 
 import type { Annotation, AnnotationRating } from "@/api/client";
 import { RelTime } from "@/components/shared/primitives";
-import { RATINGS } from "@/lib/annotations";
+import { RATINGS, RATING_LABEL } from "@/lib/annotations";
 import { cn } from "@/lib/utils";
 
 const ICON = { agree: Check, partial: Minus, disagree: X } as const;
@@ -62,27 +62,68 @@ export function RatingButtons({
   );
 }
 
-/** "user 1 · 3m ago · Remove" */
+/** Reviews of other people. Only an administrator can remove them. */
+export function OtherReviews({
+  reviews,
+  onRemove,
+  removing,
+}: {
+  reviews: Annotation[];
+  onRemove?: ((id: string) => void) | undefined;
+  removing: boolean;
+}) {
+  if (reviews.length === 0) return null;
+  return (
+    <ul aria-label="Other reviews" className="space-y-1.5">
+      {reviews.map((r) => (
+        <li key={r.id} className="space-y-1 rounded-md border border-border/60 bg-background/40 p-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {r.rating && <span className="font-semibold">{RATING_LABEL[r.rating]}</span>}
+            {r.corrected_verdict != null && (
+              <span>
+                <span className="text-muted-foreground">Verdict: </span>
+                {String(r.corrected_verdict)}
+              </span>
+            )}
+            <ReviewMeta
+              annotation={r}
+              onRemove={onRemove && (() => onRemove(r.id))}
+              removing={removing}
+            />
+          </div>
+          {r.comment && <p className="whitespace-pre-wrap leading-relaxed">{r.comment}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "ana@example.com · 3m ago · Remove" */
 export function ReviewMeta({
   annotation,
   onRemove,
   removing,
 }: {
   annotation: Annotation;
-  onRemove: () => void;
+  onRemove?: (() => void) | undefined;
   removing: boolean;
 }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-      <span>{annotation.author}</span>·<RelTime iso={annotation.updated_at} />·
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={removing}
-        className="inline-flex cursor-pointer items-center gap-0.5 hover:text-destructive disabled:opacity-50"
-      >
-        <Trash2 className="size-3" /> Remove
-      </button>
+      <span>{annotation.author}</span>·<RelTime iso={annotation.updated_at} />
+      {onRemove && (
+        <>
+          ·
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={removing}
+            className="inline-flex cursor-pointer items-center gap-0.5 hover:text-destructive disabled:opacity-50"
+          >
+            <Trash2 className="size-3" /> Remove
+          </button>
+        </>
+      )}
     </span>
   );
 }

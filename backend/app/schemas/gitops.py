@@ -54,7 +54,6 @@ class VerifyFixRequest(BaseModel):
     callable_metadata: Optional[Dict[str, Any]] = Field(
         default=None, description="function_name / module_path of the target, from the proposal",
     )
-    custom_repo_path: Optional[str] = Field(default=None, description="Local checkout to verify against (default LOCAL_REPO_PATH)")
     target_repo: Optional[str] = Field(default=None, description="Target GitHub repo for pre-flight remote base check")
     check_remote_base: Optional[bool] = Field(
         default=None, description="Check remote base_sha256 before Vibe runs (defaults to AUTOFIX_CHECK_REMOTE_BASE)",

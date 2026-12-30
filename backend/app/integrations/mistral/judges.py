@@ -223,7 +223,7 @@ def fetch_judge(judge_id: str, version: Optional[int] = None) -> dict[str, Any]:
         raw = obj_to_dict(scorer)
         raw["latest_version"] = scorers_api.get_version(scorer_slug=judge_id, version=version)
         return _scorer_to_judge(raw)
-    except (APIKeyMissingError, JudgeNotFoundError):
+    except (APIKeyMissingError, JudgeNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -303,7 +303,7 @@ def eval_conversation(
             "reasoning": analysis,
             **({"score": verdict} if isinstance(verdict, (int, float)) else {"label": verdict}),
         }
-    except (APIKeyMissingError, JudgeNotFoundError):
+    except (APIKeyMissingError, JudgeNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         raise MistralAPIError(
@@ -371,7 +371,7 @@ def update_judge(
         )
         _forget(judge_id)
         return _scorer_to_judge(updated)
-    except (APIKeyMissingError, JudgeNotFoundError):
+    except (APIKeyMissingError, JudgeNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -387,7 +387,7 @@ def delete_judge(judge_id: str) -> dict[str, Any]:
         client.beta.observability.evaluations.scorers.delete(scorer_slug=judge_id)
         _forget(judge_id)
         return {"status": "success", "judge_id": judge_id, "message": f"Judge '{judge_id}' deleted."}
-    except (APIKeyMissingError, JudgeNotFoundError):
+    except (APIKeyMissingError, JudgeNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):

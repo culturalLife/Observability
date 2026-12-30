@@ -24,12 +24,14 @@ import {
   type DismissFixRequest,
   type SaveAnnotationRequest,
   applyAgentFix,
+  checkProd,
   deleteAnnotation,
   deleteFixRecord,
   dismissFix,
   fetchAgentFixCatalog,
   fetchAnnotations,
   fetchFixHistory,
+  fetchPrCiStatus,
   proposeAgentFix,
   recheckAnnotation,
   rollbackAgentFix,
@@ -615,6 +617,21 @@ export function useBulkApplyGitOpsFix() {
   });
 }
 
+/** CI status of a pull request; polls while checks are running or have not appeared yet. */
+export function usePrCiStatus(prNumber: number | null | undefined, repo?: string | null) {
+  return useQuery({
+    queryKey: ["gitops", "pr-ci", repo ?? null, prNumber ?? null],
+    queryFn: () => fetchPrCiStatus(prNumber as number, repo),
+    enabled: Boolean(prNumber),
+    staleTime: 15_000,
+    retry: 1,
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
+      return status === "pending" ? 30_000 : status === "unknown" ? 60_000 : false;
+    },
+  });
+}
+
 // ── Token Efficiency Query Hooks ─────────────────────────────────────────────
 
 export function useTokenBreakdown(window = "7d", limit = 50) {
@@ -711,6 +728,14 @@ export function useDismissFix() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: DismissFixRequest) => dismissFix(payload),
+    onSettled: () => qc.invalidateQueries({ queryKey: FIX_HISTORY_KEY }),
+  });
+}
+
+export function useCheckProd() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { record_id?: string }) => checkProd(payload),
     onSettled: () => qc.invalidateQueries({ queryKey: FIX_HISTORY_KEY }),
   });
 }

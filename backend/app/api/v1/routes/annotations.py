@@ -14,9 +14,11 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.core.exceptions import JudgeNotFoundError, MistralAPIError
+from app.auth.dependencies import authenticate
+from app.auth.sessions import CurrentUser
+from app.core.exceptions import JudgeNotFoundError, MistralAPIError, MistralRateLimitError
 from app.repositories import annotations_repository as repo
 from app.schemas.annotations import SaveAnnotationRequest
 from app.services.evaluation import annotation_service
@@ -24,6 +26,15 @@ from app.services.evaluation.annotation_service import RecheckUnavailable
 
 log = logging.getLogger("mistral_obs.routes.annotations")
 router = APIRouter(prefix="/annotations", tags=["Annotations"])
+
+
+def _require_own(annotation_id: str, user: CurrentUser) -> None:
+    """A reviewer changes only their own annotations; the administrator can change all."""
+    annotation = repo.get_annotation(annotation_id)
+    if not annotation:
+        raise HTTPException(status_code=404, detail=f"Annotation {annotation_id!r} not found")
+    if annotation.get("author") != user.email and not user.is_admin:
+        raise HTTPException(status_code=403, detail="Only the reviewer who wrote this can change it.")
 
 
 @router.get("", response_model=List[Dict[str, Any]])
@@ -53,8 +64,9 @@ def save_annotation(body: SaveAnnotationRequest):
 
 
 @router.post("/{annotation_id}/recheck", response_model=Dict[str, Any])
-def recheck_annotation(annotation_id: str):
+def recheck_annotation(annotation_id: str, user: CurrentUser = Depends(authenticate)):
     """Runs the judge again with the reviewer's note. The original verdict is kept."""
+    _require_own(annotation_id, user)
     try:
         return annotation_service.recheck(annotation_id)
     except KeyError as exc:
@@ -65,6 +77,8 @@ def recheck_annotation(annotation_id: str):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
@@ -73,7 +87,8 @@ def recheck_annotation(annotation_id: str):
 
 
 @router.delete("/{annotation_id}", response_model=Dict[str, Any])
-def delete_annotation(annotation_id: str):
+def delete_annotation(annotation_id: str, user: CurrentUser = Depends(authenticate)):
+    _require_own(annotation_id, user)
     if not repo.delete(annotation_id):
         raise HTTPException(status_code=404, detail=f"Annotation {annotation_id!r} not found")
     return {"deleted": annotation_id}

@@ -21,6 +21,8 @@ build/
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
 **/mlruns/
 
 # Node / Frontend
@@ -52,6 +54,9 @@ yarn-error.log*
 # Runtime output
 backend/scratch/
 backend/data/agent_fix_runs.json
+backend/data/tool_lists.json
+# Sign-in details: never commit
+backend/data/admin_credentials.txt
 frontend-3/.wrangler/
 autofix_history.json
 **/autofix_history.json

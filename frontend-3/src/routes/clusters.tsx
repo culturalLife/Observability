@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Can } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { workflowLabel } from "@/lib/projects";
 import { RANGE_LABEL, useFilters } from "@/context/filter-context";
@@ -668,10 +669,12 @@ function ClustersPage() {
             ) : status?.completed_at ? (
               <span className="text-xs text-subtle">Updated <RelTime iso={status.completed_at} /></span>
             ) : null}
-            <button onClick={handleRefresh} disabled={refreshing || isRunning} className={btnGhost}>
-              <RefreshCw className={cn("size-3.5", (refreshing || isRunning) && "animate-spin")} />
-              {refreshing || isRunning ? "Running…" : "Re-run pipeline"}
-            </button>
+            <Can permission="evaluations:run">
+              <button onClick={handleRefresh} disabled={refreshing || isRunning} className={btnGhost}>
+                <RefreshCw className={cn("size-3.5", (refreshing || isRunning) && "animate-spin")} />
+                {refreshing || isRunning ? "Running…" : "Re-run pipeline"}
+              </button>
+            </Can>
           </div>
         }
       />
@@ -1320,21 +1323,23 @@ function ClustersPage() {
             spans={traceSpans}
             loadingSpans={loadingSpans}
             action={
-              <button
-                onClick={() => handleSendTraceToAutoFix(selectedTraceDetail.trace_id)}
-                disabled={remediating}
-                className={cn(btnPrimary, "h-9 w-full justify-center")}
-              >
-                {remediating && remediatingTraceId === selectedTraceDetail.trace_id ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> Preparing Auto-Fix… (30–40s)
-                  </>
-                ) : (
-                  <>
-                    <Bot className="size-4" /> Remediate in Auto-Fix
-                  </>
-                )}
-              </button>
+              <Can permission="autofix:run">
+                <button
+                  onClick={() => handleSendTraceToAutoFix(selectedTraceDetail.trace_id)}
+                  disabled={remediating}
+                  className={cn(btnPrimary, "h-9 w-full justify-center")}
+                >
+                  {remediating && remediatingTraceId === selectedTraceDetail.trace_id ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" /> Preparing Auto-Fix… (30–40s)
+                    </>
+                  ) : (
+                    <>
+                      <Bot className="size-4" /> Remediate in Auto-Fix
+                    </>
+                  )}
+                </button>
+              </Can>
             }
           />
         ) : (

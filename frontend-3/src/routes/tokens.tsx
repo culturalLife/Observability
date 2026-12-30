@@ -61,6 +61,7 @@ import type {
   ApiWorkflowHolisticDiagnosis,
   ApiWorkflowSummary,
 } from "@/api/client";
+import { Can } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { RANGE_LABEL, useFilters } from "@/context/filter-context";
 import { workflowLabel } from "@/lib/projects";
@@ -155,30 +156,32 @@ function AutoFixButton({
   className?: string;
 }) {
   return (
-    <button
-      disabled={state.loading || disabled}
-      onClick={onClick}
-      className={cn(
-        btnGhost,
-        "h-7 px-2 text-xs whitespace-nowrap",
-        state.proposal ? "text-success" : "",
-        className,
-      )}
-    >
-      {state.loading ? (
-        <>
-          <Loader2 className="size-3 animate-spin" /> Preparing…
-        </>
-      ) : state.proposal ? (
-        <>
-          <CheckCircle2 className="size-3" /> Patch ready
-        </>
-      ) : (
-        <>
-          <Sparkles className="size-3" /> Propose Auto-Fix
-        </>
-      )}
-    </button>
+    <Can permission="autofix:run">
+      <button
+        disabled={state.loading || disabled}
+        onClick={onClick}
+        className={cn(
+          btnGhost,
+          "h-7 px-2 text-xs whitespace-nowrap",
+          state.proposal ? "text-success" : "",
+          className,
+        )}
+      >
+        {state.loading ? (
+          <>
+            <Loader2 className="size-3 animate-spin" /> Preparing…
+          </>
+        ) : state.proposal ? (
+          <>
+            <CheckCircle2 className="size-3" /> Patch ready
+          </>
+        ) : (
+          <>
+            <Sparkles className="size-3" /> Propose Auto-Fix
+          </>
+        )}
+      </button>
+    </Can>
   );
 }
 
@@ -1602,23 +1605,25 @@ function WorkflowBulkDiagnosisModal({
             </span>
             <div className="flex items-center gap-2">
               {onSendToAutoFix && data.pinpointed_issues.length > 0 && (
-                <button
-                  id="send-bulk-to-autofix-btn"
-                  onClick={() => {
-                    onSendToAutoFix(data.pinpointed_issues);
-                    navigate({
-                      to: "/evaluations",
-                      search: {
-                        trace_id: data.trace_id || _traceId,
-                        source: "token_efficiency_bulk",
-                      } as never,
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-1.5 tnum text-xs font-semibold shadow-sm transition-all hover:shadow-[0_0_12px_rgba(255,112,0,0.35)]"
-                >
-                  <Sparkles className="size-3.5" />
-                  Send All to Auto Fix Studio ({data.pinpointed_issues.length})
-                </button>
+                <Can permission="autofix:run">
+                  <button
+                    id="send-bulk-to-autofix-btn"
+                    onClick={() => {
+                      onSendToAutoFix(data.pinpointed_issues);
+                      navigate({
+                        to: "/evaluations",
+                        search: {
+                          trace_id: data.trace_id || _traceId,
+                          source: "token_efficiency_bulk",
+                        } as never,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-1.5 tnum text-xs font-semibold shadow-sm transition-all hover:shadow-[0_0_12px_rgba(255,112,0,0.35)]"
+                  >
+                    <Sparkles className="size-3.5" />
+                    Send All to Auto Fix Studio ({data.pinpointed_issues.length})
+                  </button>
+                </Can>
               )}
               <button
                 id="copy-diagnosis-btn"

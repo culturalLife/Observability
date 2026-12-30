@@ -1,4 +1,4 @@
-﻿"""
+"""
 app/main.py
 -----------
 FastAPI application factory.
@@ -18,11 +18,13 @@ Or via the thin root entrypoint:
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import CORS_ORIGINS
+from app.core.exceptions import MistralRateLimitError
 from app.core.lifespan import lifespan
 from app.core.middleware import RequestLoggingMiddleware
 
@@ -51,6 +53,12 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(MistralRateLimitError)
+async def mistral_rate_limit_handler(_request: Request, exc: MistralRateLimitError) -> JSONResponse:
+    headers = {"Retry-After": str(exc.retry_after_s)} if exc.retry_after_s is not None else None
+    return JSONResponse(status_code=429, content={"detail": exc.message}, headers=headers)
+
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 # All routes are prefixed with /api via the v1 router.

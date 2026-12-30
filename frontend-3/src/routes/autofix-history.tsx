@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/AppShell";
 import { FixStatusPill } from "@/components/autofix/FixStatusPill";
+import { PrCiStatus } from "@/components/autofix/PrCiStatus";
+import { CheckAllProdButton, ProdCheckPanel } from "@/components/autofix/ProdCheck";
 import {
   CopyId,
   DetailDrawer,
@@ -36,6 +38,7 @@ import {
   commitUrl,
   fixEventLabel,
 } from "@/lib/fix-history";
+import { Can } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 
 type RouteFilter = "all" | "code" | "agent";
@@ -102,13 +105,16 @@ function AutoFixHistoryPage() {
         title="Auto-Fix history"
         description="One record per fix, with every step from proposal to pull request. Recorded by the backend as each step runs."
         right={
-          <Link
-            to="/evaluations"
-            search={{ trace_id: undefined, source: undefined }}
-            className={btnGhost}
-          >
-            <Wand2 className="size-3.5" /> Auto-Fix Studio
-          </Link>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <CheckAllProdButton records={records} />
+            <Link
+              to="/evaluations"
+              search={{ trace_id: undefined, source: undefined }}
+              className={btnGhost}
+            >
+              <Wand2 className="size-3.5" /> Auto-Fix Studio
+            </Link>
+          </div>
         }
       />
 
@@ -408,6 +414,38 @@ function FixDetail({ record: r, onDeleted }: { record: FixRecord; onDeleted: () 
           {r.verification.detail && (
             <p className="text-muted-foreground">{r.verification.detail}</p>
           )}
+          {r.verification.routing && (
+            <div className="space-y-1.5 rounded-md border bg-background/60 p-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-foreground">Model routing</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  mode: {r.verification.routing.mode}
+                </span>
+                {r.verification.routing.defect_class && (
+                  <span className="rounded border px-1.5 py-0.5 font-medium">
+                    {r.verification.routing.defect_class}
+                  </span>
+                )}
+                {r.verification.routing.reason && (
+                  <span className="text-muted-foreground">{r.verification.routing.reason}</span>
+                )}
+              </div>
+              {(r.verification.routing.attempts?.length ?? 0) > 0 && (
+                <ul className="space-y-0.5 font-mono text-[11px] text-muted-foreground">
+                  {r.verification.routing.attempts!.map((a, idx) => (
+                    <li key={`${a.role}-${a.attempt}-${idx}`}>
+                      {a.role === "test_author" ? "test author" : a.role} #{a.attempt}: {a.model}
+                      {a.thinking ? ` (${a.thinking})` : ""}
+                      {a.duration_s != null ? ` · ${a.duration_s.toFixed(1)}s` : ""}
+                      {a.tokens?.total_tokens != null
+                        ? ` · ${a.tokens.total_tokens.toLocaleString()} tok`
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </Section>
       )}
 
@@ -453,6 +491,7 @@ function FixDetail({ record: r, onDeleted }: { record: FixRecord; onDeleted: () 
                 {r.pr.number ? `PR #${r.pr.number}` : "Pull request"}
                 {r.pr.title ? ` — ${r.pr.title}` : ""} <ExternalLink className="size-3" />
               </a>
+              <PrCiStatus prNumber={r.pr.number} repo={r.commit?.repo} />
             </div>
           )}
           {r.agent_version && (
@@ -466,6 +505,8 @@ function FixDetail({ record: r, onDeleted }: { record: FixRecord; onDeleted: () 
           )}
         </Section>
       )}
+
+      <ProdCheckPanel key={r.id} record={r} />
 
       {r.dismiss_reason && (
         <Section title="Dismissed because">
@@ -482,21 +523,25 @@ function FixDetail({ record: r, onDeleted }: { record: FixRecord; onDeleted: () 
           <Wand2 className="size-3.5" /> Open in Auto-Fix Studio
         </Link>
         {DISMISSABLE.has(r.status) && !dismissing && (
-          <button onClick={() => setDismissing(true)} className={btnGhost}>
-            <Ban className="size-3.5" /> Dismiss
-          </button>
+          <Can permission="autofix:run">
+            <button onClick={() => setDismissing(true)} className={btnGhost}>
+              <Ban className="size-3.5" /> Dismiss
+            </button>
+          </Can>
         )}
-        <button
-          onClick={() => {
-            if (confirm("Delete this history record? This cannot be undone.")) {
-              remove.mutate(r.id, { onSuccess: onDeleted });
-            }
-          }}
-          disabled={remove.isPending}
-          className={cn(btnGhost, "text-destructive")}
-        >
-          <Trash2 className="size-3.5" /> Delete record
-        </button>
+        <Can permission="history:delete">
+          <button
+            onClick={() => {
+              if (confirm("Delete this history record? This cannot be undone.")) {
+                remove.mutate(r.id, { onSuccess: onDeleted });
+              }
+            }}
+            disabled={remove.isPending}
+            className={cn(btnGhost, "text-destructive")}
+          >
+            <Trash2 className="size-3.5" /> Delete record
+          </button>
+        </Can>
       </div>
 
       {dismissing && (

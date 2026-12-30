@@ -101,6 +101,7 @@ def test_propose_fix_uses_the_stack_frame_target(repo, monkeypatch):
     bundle = {"exception": {"type": "ZeroDivisionError", "message": "x",
                             "frames": [SITE_FRAME, _frame("calculate_tax_and_shipping"), _frame("_compute_tax")]}}
     monkeypatch.setattr(replay, "build_replay_bundle", lambda *a, **k: dict(bundle, target={}))
+    monkeypatch.setattr(fix_agent_service, "diagnose_code_fix", lambda **k: {"root_cause": "div by zero"})
     proposal = fix_agent_service.propose_fix("trace-1", "calculate_tax_and_shipping", "SPAN_EXCEPTION_ERROR", [])
     assert proposal["target_file"] == "src/shop/tax.py"
     assert proposal["callable_metadata"]["function_name"] == "_compute_tax"
@@ -110,6 +111,7 @@ def test_propose_fix_uses_the_stack_frame_target(repo, monkeypatch):
 def test_propose_fix_without_frames_resolves_by_name(repo, monkeypatch):
     import app.services.autofix.verification.replay as replay
     monkeypatch.setattr(replay, "build_replay_bundle", lambda *a, **k: {"exception": None, "target": {}})
+    monkeypatch.setattr(fix_agent_service, "diagnose_code_fix", lambda **k: {"root_cause": "bad tax"})
     proposal = fix_agent_service.propose_fix("trace-1", "calculate_tax_and_shipping", "OTHER", [])
     assert proposal["callable_metadata"]["function_name"] == "calculate_tax_and_shipping"
     assert proposal["target_resolved_by"] == "name"
@@ -125,6 +127,7 @@ def test_propose_fix_stops_when_the_target_cannot_be_found(repo, monkeypatch):
 def test_custom_file_with_a_function_names_that_function(repo, monkeypatch):
     import app.services.autofix.verification.replay as replay
     monkeypatch.setattr(replay, "build_replay_bundle", lambda *a, **k: {"exception": None, "target": {}})
+    monkeypatch.setattr(fix_agent_service, "diagnose_code_fix", lambda **k: {"root_cause": "bad tax"})
     proposal = fix_agent_service.propose_fix(
         "trace-1", "whatever", "OTHER", [], custom_file_path="src/shop/tax.py", custom_function="_compute_tax")
     assert proposal["callable_metadata"]["function_name"] == "_compute_tax"

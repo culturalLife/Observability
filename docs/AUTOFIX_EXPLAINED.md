@@ -263,11 +263,15 @@ Code: [autofix_history_repository.py](../backend/app/repositories/autofix_histor
 | `verification_failed` | Not fixed (Route A: `KEEP_ORIGINAL`) |
 | `error` | The last step could not run |
 | `committed` | Committed to `dev` (repo, branch, SHA, files, run id recorded) |
-| `pr_open` | In an open `dev → main` PR |
+| `pr_open` | In a `dev → main` PR; stays here until the production check reaches a result |
+| `verified_in_prod` | Crash fixes only: enough traces after the merge and wait, none with the original exception |
+| `regressed` | The original exception appeared again after the merge and wait |
 | `applied` / `rolled_back` | Route A: new instructions live / previous version restored |
 | `dismissed` | A reviewer dismissed it |
 
 The verification block records the level, run id, test file, gates passed and tests passing after the fix. Stored in `backend/data/autofix_history.json` (version 2).
+
+**Production check** (`POST /api/autofix/history/check-prod`, [post_merge_verifier.py](../backend/app/services/autofix/post_merge_verifier.py)): once the PR is merged, it waits `AUTOFIX_PROD_WAIT_MINUTES` (default 60) for the deploy, then reads the component's spans that started after that point. It only decides crash fixes, by exception type. Wrong-output and latency defects leave no error on the span, so they get the verdict `cannot_confirm` and stay `pr_open`; so do crash fixes when a later failure cannot be identified.
 
 ---
 
@@ -281,6 +285,20 @@ If the failing component is a Mistral agent (its id starts with `ag_`), or the R
 4. **Decide**: *Auto-apply*, *Needs review* or *Keep original*. Applying calls `beta.agents.update()`; **Rollback** restores the previous version.
 
 Details: [ROUTE_A_HOW_IT_WORKS.md](backend/autofix/ROUTE_A_HOW_IT_WORKS.md). `verify-fix` rejects agent ids.
+
+### Real tool replay (in progress)
+
+Step 3 above gives a changed agent the *recorded* answer of each tool, so it cannot show that a new input works. Real tool replay runs the tool's own code in a sandbox copy of the repository. Code: [tool_replay/](../backend/app/services/autofix/tool_replay/__init__.py).
+
+1. **Draft** (`POST /api/agent-fix/{id}/tools/draft`): find the code behind each tool. No code of the repository runs.
+2. **Approve** (`PUT /api/agent-fix/{id}/tools`): a person with the approve permission accepts or corrects the list. The approval stays valid for the agent until its tools change or their code moves.
+3. **Check** (`POST /api/agent-fix/{id}/tools/check`): replay the trace's tool calls and compare the answers. The clock is set to the time of the trace. `trusted` is true only when every compared tool gave the recorded answer.
+
+Each agent run gets its own process with no API keys. Python-level guards block the network, new processes and changes to files outside the copy. They are not a container.
+
+**Not built yet:** step 3 (*Evaluate*) does not use the real tools, and there is no screen for the tool list.
+
+**What the trace must contain:** `gen_ai.system_instructions` and `gen_ai.tool.definitions` (JSON text) on a span with `gen_ai.agent.id`, and one span per tool call with `gen_ai.tool.name`, `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`. The `/v2/agents` API does not return the instructions and tools of agents that are defined in code.
 
 ---
 
@@ -328,7 +346,9 @@ Verification is not batched: each card goes through Step 3. Cards that share a f
 | `AUTOFIX_PYTEST_TIMEOUT_S` | Per pytest run (regression suite gets 3×) | `120` |
 | `AUTOFIX_MAX_DIFF_LINES` | Patch-size gate | `150` |
 | `AUTOFIX_TARGET_PYTHON` | Interpreter for the target's code | its `.venv`, else the backend's |
+| `AUTOFIX_TOOL_TIMEOUT_S` | Longest time for one tool call in real tool replay | `30` |
 | `AUTOFIX_LLM_SUMMARY` | One LLM call for the PR summary | `1` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The administrator account that the first start creates | — |
 | `AUTOFIX_RUNS_DIR`, `AUTOFIX_KEEP_RUNS` | Run storage and pruning | `backend/data/autofix_runs`, `100` |
 | `AUTOFIX_VIBE_BIN` | Override for the Vibe CLI (tests use a scripted fake) | `vibe` on `PATH` |
 
@@ -413,7 +433,7 @@ Install it so `vibe` is on `PATH` (`uv tool install mistral-vibe`). The backend 
 
 ### 7.3 `backend/.env`
 
-Set `LOCAL_REPO_PATH` (forward slashes), `DEFAULT_GITHUB_REPO` (exactly `owner/repo`), `GITHUB_TOKEN`, `MISTRAL_API_KEY`, `MISTRAL_BASE_URL` (plus `AGENTS_SDK_TELEMETRY_ENABLED=false` by default in code). Restart the backend after editing.
+Set `LOCAL_REPO_PATH` (forward slashes), `DEFAULT_GITHUB_REPO` (exactly `owner/repo`), `GITHUB_TOKEN`, `MISTRAL_API_KEY`, `MISTRAL_BASE_URL` (plus `AGENTS_SDK_TELEMETRY_ENABLED=false` by default in code). Set `ADMIN_EMAIL` and `ADMIN_PASSWORD`: without an administrator account nobody can sign in. The roles are in [AUTOFIX_PRODUCTION_PLAN.md](AUTOFIX_PRODUCTION_PLAN.md#2-part-1-sign-in). Restart the backend after editing.
 
 ### 7.4 Traces that can be fixed
 

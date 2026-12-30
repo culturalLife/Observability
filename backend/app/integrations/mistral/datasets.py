@@ -83,7 +83,7 @@ def fetch_dataset(dataset_id: str) -> dict[str, Any]:
         if not d:
             raise DatasetNotFoundError(dataset_id, origin=_origin)
         return obj_to_dict(d)
-    except (APIKeyMissingError, DatasetNotFoundError):
+    except (APIKeyMissingError, DatasetNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -127,7 +127,7 @@ def update_dataset(
 
         d = client.beta.observability.datasets.update(**kwargs)
         return obj_to_dict(d)
-    except (APIKeyMissingError, DatasetNotFoundError):
+    except (APIKeyMissingError, DatasetNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -150,7 +150,7 @@ def delete_dataset(dataset_id: str) -> dict[str, Any]:
             "dataset_id": dataset_id,
             "message": f"Dataset '{dataset_id}' deleted.",
         }
-    except (APIKeyMissingError, DatasetNotFoundError):
+    except (APIKeyMissingError, DatasetNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -189,7 +189,7 @@ def list_dataset_records(
             raw_list = []
             count = 0
 
-    except (APIKeyMissingError, DatasetNotFoundError):
+    except (APIKeyMissingError, DatasetNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -228,7 +228,7 @@ def create_dataset_record(
 
         r = client.beta.observability.datasets.create_record(**kwargs)
         return obj_to_dict(r)
-    except (APIKeyMissingError, DatasetNotFoundError):
+    except (APIKeyMissingError, DatasetNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):
@@ -247,7 +247,7 @@ def export_dataset_to_jsonl(dataset_id: str) -> dict[str, Any]:
         client = get_mistral_client()
         res = client.beta.observability.datasets.export_to_jsonl(dataset_id=dataset_id)
         return obj_to_dict(res)
-    except (APIKeyMissingError, DatasetNotFoundError):
+    except (APIKeyMissingError, DatasetNotFoundError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):

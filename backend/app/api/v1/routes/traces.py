@@ -18,14 +18,14 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.config import TRACES_LIST_SIZE
-from app.core.exceptions import MistralAPIError, TraceNotFoundError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError, TraceNotFoundError
 from app.services.telemetry.trace_service import get_spans, get_trace, get_traces
 
 router = APIRouter()
 
 
 @router.get("/traces", tags=["Traces & Spans"])
-async def list_traces(
+def list_traces(
     page_size: int = Query(default=TRACES_LIST_SIZE, ge=1, le=200, description="Number of traces to return"),
     service_name: str | None = Query(default=None, description="Filter by service name (substring match)"),
     status: str | None = Query(default=None, description="Filter by status: 'ok' or 'error'"),
@@ -48,6 +48,8 @@ async def list_traces(
         )
         return {"status": "success", **result}
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -56,7 +58,7 @@ async def list_traces(
 
 
 @router.get("/traces/{trace_id}", tags=["Traces & Spans"])
-async def get_trace_detail(trace_id: str) -> dict[str, Any]:
+def get_trace_detail(trace_id: str) -> dict[str, Any]:
     """
     Returns a single trace with its full span waterfall embedded.
 
@@ -70,6 +72,8 @@ async def get_trace_detail(trace_id: str) -> dict[str, Any]:
     except TraceNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -78,7 +82,7 @@ async def get_trace_detail(trace_id: str) -> dict[str, Any]:
 
 
 @router.get("/traces/{trace_id}/spans", tags=["Traces & Spans"])
-async def get_trace_spans(trace_id: str) -> dict[str, Any]:
+def get_trace_spans(trace_id: str) -> dict[str, Any]:
     """
     Returns all spans for a trace, shaped for the waterfall component.
     """
@@ -86,6 +90,8 @@ async def get_trace_spans(trace_id: str) -> dict[str, Any]:
         result = get_spans(trace_id)
         return {"status": "success", **result}
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -94,7 +100,7 @@ async def get_trace_spans(trace_id: str) -> dict[str, Any]:
 
 
 @router.post("/traces/{trace_id}/eval", tags=["Traces & Spans"])
-async def evaluate_trace(
+def evaluate_trace(
     trace_id: str,
     payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -112,6 +118,8 @@ async def evaluate_trace(
     except TraceNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

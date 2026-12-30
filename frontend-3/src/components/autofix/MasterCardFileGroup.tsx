@@ -36,6 +36,8 @@ import type {
   ApiRemediationCard,
   ApiBulkApplyFixResponse,
 } from "@/api/client";
+import { Can } from "@/context/auth-context";
+import { PrCiStatus } from "./PrCiStatus";
 import type { GitOpsCardState } from "./VerificationPanel";
 
 export interface MasterCardFileGroupProps {
@@ -208,13 +210,15 @@ export function MasterCardFileGroup({
                 {cardIndices.length} Proposals Ready
               </span>
             ) : (
-              <button
-                onClick={onProposeBatch}
-                disabled={anyProposing}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-3.5 py-1.5 text-xs tnum font-bold shadow transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Sparkles className="size-3.5" /> Propose batch fix
-              </button>
+              <Can permission="autofix:run">
+                <button
+                  onClick={onProposeBatch}
+                  disabled={anyProposing}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-3.5 py-1.5 text-xs tnum font-bold shadow transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="size-3.5" /> Propose batch fix
+                </button>
+              </Can>
             )}
           </div>
         </div>
@@ -530,66 +534,72 @@ export function MasterCardFileGroup({
           <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-end">
             {/* Step 1: Propose Batch */}
             {!allHaveProposals && (
-              <button
-                type="button"
-                onClick={onProposeBatch}
-                disabled={anyProposing}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-5 py-2.5 tnum text-xs font-bold shadow-md transition-all cursor-pointer disabled:opacity-50"
-              >
-                {anyProposing ? (
-                  <>
-                    <RefreshCw className="size-3.5 animate-spin" /> Synthesizing proposals...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="size-3.5" /> Generate Proposals for All {cardIndices.length} Issues
-                  </>
-                )}
-              </button>
+              <Can permission="autofix:run">
+                <button
+                  type="button"
+                  onClick={onProposeBatch}
+                  disabled={anyProposing}
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-5 py-2.5 tnum text-xs font-bold shadow-md transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {anyProposing ? (
+                    <>
+                      <RefreshCw className="size-3.5 animate-spin" /> Synthesizing proposals...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="size-3.5" /> Generate Proposals for All {cardIndices.length} Issues
+                    </>
+                  )}
+                </button>
+              </Can>
             )}
 
             {/* Step 2: Run Vibe Batch Verification */}
             {allHaveProposals && !allCommitted && (
-              <button
-                type="button"
-                onClick={() => onVerifyGroup(groupKey)}
-                disabled={groupVerifying}
-                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-primary to-info hover:from-primary hover:to-info text-foreground px-5 py-2.5 tnum text-xs font-bold shadow-lg transition-all cursor-pointer disabled:opacity-50"
-              >
-                {groupVerifying ? (
-                  <>
-                    <RefreshCw className="size-3.5 animate-spin" /> Running Vibe Agent for {shortFile}...
-                  </>
-                ) : anyVerified ? (
-                  <>
-                    <RefreshCw className="size-3.5" /> Re-run Vibe batch verification
-                  </>
-                ) : (
-                  <>
-                    <Terminal className="size-3.5" /> Run Vibe Batch Fix for {shortFile}
-                  </>
-                )}
-              </button>
+              <Can permission="autofix:run">
+                <button
+                  type="button"
+                  onClick={() => onVerifyGroup(groupKey)}
+                  disabled={groupVerifying}
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-primary to-info hover:from-primary hover:to-info text-foreground px-5 py-2.5 tnum text-xs font-bold shadow-lg transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {groupVerifying ? (
+                    <>
+                      <RefreshCw className="size-3.5 animate-spin" /> Running Vibe Agent for {shortFile}...
+                    </>
+                  ) : anyVerified ? (
+                    <>
+                      <RefreshCw className="size-3.5" /> Re-run Vibe batch verification
+                    </>
+                  ) : (
+                    <>
+                      <Terminal className="size-3.5" /> Run Vibe Batch Fix for {shortFile}
+                    </>
+                  )}
+                </button>
+              </Can>
             )}
 
             {/* Step 3: Atomic Commit All & Open PR */}
             {allVerifiedPassed && !allCommitted && (
-              <button
-                type="button"
-                onClick={onApplyAll}
-                disabled={bulkCommitting}
-                className="inline-flex items-center gap-2 rounded-lg bg-success hover:bg-success text-primary-foreground px-5 py-2.5 tnum text-xs font-bold shadow-lg transition-all cursor-pointer disabled:opacity-50"
-              >
-                {bulkCommitting ? (
-                  <>
-                    <RefreshCw className="size-3.5 animate-spin" /> Committing fixes...
-                  </>
-                ) : (
-                  <>
-                    <GitPullRequest className="size-3.5" /> Commit All &amp; Open PR
-                  </>
-                )}
-              </button>
+              <Can permission="autofix:approve">
+                <button
+                  type="button"
+                  onClick={onApplyAll}
+                  disabled={bulkCommitting}
+                  className="inline-flex items-center gap-2 rounded-lg bg-success hover:bg-success text-primary-foreground px-5 py-2.5 tnum text-xs font-bold shadow-lg transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {bulkCommitting ? (
+                    <>
+                      <RefreshCw className="size-3.5 animate-spin" /> Committing fixes...
+                    </>
+                  ) : (
+                    <>
+                      <GitPullRequest className="size-3.5" /> Commit All &amp; Open PR
+                    </>
+                  )}
+                </button>
+              </Can>
             )}
 
             {/* PR Details if opened */}
@@ -607,6 +617,7 @@ export function MasterCardFileGroup({
                     <ExternalLink className="size-3" /> View on GitHub
                   </a>
                 )}
+                <PrCiStatus prNumber={bulkCommitResult.pr_number} />
               </div>
             )}
           </div>

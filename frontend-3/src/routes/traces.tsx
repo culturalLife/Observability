@@ -31,6 +31,7 @@ import {
 } from "@/api/queries";
 import { useFilters } from "@/context/filter-context";
 import { modelColor } from "@/lib/model-colors";
+import { Can } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import type {
   ApiTrace,
@@ -254,23 +255,25 @@ function TraceSuiteEvaluatorCard({ traceId }: { traceId: string }) {
           <div className="text-xs text-muted-foreground">
             Evaluates reconstructed span tree across all 4 core registered judges.
           </div>
-          <button
-            onClick={handleEvaluateSuite}
-            disabled={evalSuiteMutation.isPending}
-            className="flex items-center gap-2 shrink-0 rounded-lg bg-primary px-3 py-1.5 tnum text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 active:scale-[0.99] disabled:opacity-50 transition-all"
-          >
-            {evalSuiteMutation.isPending ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" />
-                <span>Evaluating trace suite…</span>
-              </>
-            ) : (
-              <>
-                <Play className="size-3.5 fill-current" />
-                <span>Run judge suite</span>
-              </>
-            )}
-          </button>
+          <Can permission="evaluations:run">
+            <button
+              onClick={handleEvaluateSuite}
+              disabled={evalSuiteMutation.isPending}
+              className="flex items-center gap-2 shrink-0 rounded-lg bg-primary px-3 py-1.5 tnum text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 active:scale-[0.99] disabled:opacity-50 transition-all"
+            >
+              {evalSuiteMutation.isPending ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  <span>Evaluating trace suite…</span>
+                </>
+              ) : (
+                <>
+                  <Play className="size-3.5 fill-current" />
+                  <span>Run judge suite</span>
+                </>
+              )}
+            </button>
+          </Can>
         </div>
 
         {/* Error notification */}

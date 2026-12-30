@@ -6,6 +6,7 @@ Helpers shared by the Mistral integration modules and the services built on them
   - obj_to_dict:        SDK response object → plain dict
   - is_not_found_error: does an SDK exception represent an HTTP 404?
   - parsed_reply:       the validated model of a chat.parse reply
+  - maybe_json:         JSON text from a span attribute → data
   - parse_llm_json:     pull the JSON object out of an LLM reply
 """
 
@@ -50,6 +51,16 @@ def parsed_reply(response: Any) -> Any:
         return None
     message = getattr(choices[0], "message", None)
     return getattr(message, "parsed", None) if message is not None else None
+
+
+def maybe_json(value: Any) -> Any:
+    """JSON text as data; anything else, including text that is not JSON, unchanged."""
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
 
 
 def parse_llm_json(text: str, *, require: bool = False) -> Any:

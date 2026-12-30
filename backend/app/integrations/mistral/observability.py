@@ -253,28 +253,47 @@ def latest_scorer_verdicts(trace_id: str, hours_back: int = 720) -> dict[str, di
 
 
 
-def search_spans_raw(search_expression: str, page_size: int = 100, days_back: int = 30) -> list[dict[str, Any]]:
+def search_spans_raw(
+    search_expression: str,
+    page_size: int = 100,
+    days_back: int = 30,
+    *,
+    from_: Optional[datetime] = None,
+    max_pages: int = 1,
+) -> list[dict[str, Any]]:
     """
     Spans matching a search expression (e.g. "span_attributes['gen_ai.agent.id'] = '<agent uuid>'"),
-    one page, as raw span dicts.
+    newest first, as raw span dicts. `from_` overrides `days_back`; one page unless `max_pages` is raised.
     """
     _origin = "app.integrations.mistral.observability.search_spans_raw"
     try:
         client = get_mistral_client()
-        res = client.beta.observability.spans.search_spans(
-            page_size=min(100, page_size),
-            from_=datetime.now(timezone.utc) - timedelta(days=days_back),
-            search_expression=search_expression,
-        )
+        kwargs: dict[str, Any] = {
+            "page_size": min(100, page_size),
+            "from_": from_ or datetime.now(timezone.utc) - timedelta(days=days_back),
+            "search_expression": search_expression,
+        }
+        found: list[Any] = []
+        for _ in range(max(1, max_pages)):
+            res = client.beta.observability.spans.search_spans(**kwargs)
+            page = list(res.spans.results or []) if (res and res.spans) else []
+            found.extend(page)
+            cursor = getattr(res.spans, "cursor", None) if (res and res.spans) else None
+            if not page or not isinstance(cursor, str) or not cursor or cursor == kwargs.get("cursor"):
+                break
+            kwargs["cursor"] = cursor
+        else:
+            if max_pages > 1:
+                log.warning("search_spans_raw stopped at %d pages; older spans were not read", max_pages)
     except (APIKeyMissingError, MistralAPIError):
         raise
     except Exception as exc:
         raise MistralAPIError(f"Mistral spans.search_spans() failed: {exc}", origin=_origin) from exc
-    return [obj_to_dict(s) for s in (res.spans.results if (res and res.spans) else [])]
+    return [obj_to_dict(s) for s in found]
 
 
 def quote_search_value(value: str) -> str:
-    """Escapes a value for a single-quoted search_expression literal."""
+    """Escapes a value for a single-quoted search_expression literal. The caller adds the quotes."""
     return value.replace("\\", "\\\\").replace("'", "\\'")
 
 

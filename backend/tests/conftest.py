@@ -24,3 +24,19 @@ def _block_network(monkeypatch):
         return real_connect(self, address)
 
     monkeypatch.setattr(socket.socket, "connect", guarded)
+
+
+@pytest.fixture(autouse=True)
+def _signed_in(request, monkeypatch):
+    """
+    Route tests call the API as an administrator. Mark a test `real_auth` to use real sign-in
+    (tests/test_auth.py). Does nothing for tests that do not load the app.
+    """
+    main = sys.modules.get("app.main")
+    if main is None or request.node.get_closest_marker("real_auth"):
+        return
+    from app.auth.dependencies import authenticate
+    from app.auth.sessions import CurrentUser
+
+    admin = CurrentUser(id="test", email="user 1", name="Test", role="admin", permissions=frozenset())
+    monkeypatch.setitem(main.app.dependency_overrides, authenticate, lambda: admin)

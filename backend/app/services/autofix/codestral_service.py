@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.exceptions import MistralAPIError, MistralRateLimitError
 from app.integrations.mistral.agents_runtime import (
     AgentTurnResult,
     is_cloud_agent_id,
@@ -92,6 +93,13 @@ def _extract_structured_dict(result: AgentTurnResult) -> Dict[str, Any]:
         return result.output.model_dump()
     if result.text and result.text.strip():
         return parse_llm_json(result.text, require=True)
+    if result.status == "failed":
+        if result.error_code == "completion_rate_limited":
+            raise MistralRateLimitError(origin="codestral_service")
+        raise MistralAPIError(
+            result.error or "Mistral agent call failed without output.",
+            origin="codestral_service",
+        )
     raise RuntimeError(result.error or f"Agent run ended without output (status={result.status})")
 
 
@@ -132,16 +140,30 @@ def prerequisites_json(prerequisites: Optional[Dict[str, Any]], limit: int) -> s
     return json.dumps(ordered, indent=2, default=str)[:limit]
 
 
-def _fix_location_section(prerequisites: Dict[str, Any], agent_config: Optional[Dict[str, Any]]) -> str:
+# Characters of each agent's instructions shown to the diagnosis model
+MAX_TRACE_AGENT_INSTRUCTIONS = 3000
+
+
+def _fix_location_section(
+    prerequisites: Dict[str, Any],
+    agent_config: Optional[Dict[str, Any]],
+    agent_instructions: Optional[Dict[str, str]] = None,
+) -> str:
     """
     Asks where the fix belongs when the failing component is not itself a known agent:
     in one cloud agent's instructions (Route A) or in the workflow code (Route B).
-    The agents listed are the ones seen in the trace's spans.
+    The agents listed are the ones seen in the trace's spans. `agent_instructions` maps their
+    ids to their current instructions, so the model can compare them with what the tools accept.
     """
     if agent_config:
         return ""
+    known = agent_instructions or {}
     agents = [
-        {"name": a.get("name"), "id": a.get("id")}
+        {
+            "name": a.get("name"),
+            "id": a.get("id"),
+            **({"instructions": known[a["id"]][:MAX_TRACE_AGENT_INSTRUCTIONS]} if known.get(a["id"]) else {}),
+        }
         for a in (prerequisites or {}).get("discovered_agents") or []
         if is_cloud_agent_id(a.get("id"))
     ]
@@ -150,6 +172,8 @@ def _fix_location_section(prerequisites: Dict[str, Any], agent_config: Optional[
     return (
         "\n=== MISTRAL AGENTS IN THIS TRACE ===\n"
         f"{json.dumps(agents, indent=2)}\n\n"
+        "Compare each agent's instructions (when given) with the tool errors in the trace: an agent told "
+        "to use a format or value that its tool rejects is a defect in the instructions, not in the code.\n"
         "Also decide WHERE the fix belongs and add two keys to your JSON:\n"
         '- "fix_location": "agent_instructions" if the defect is caused by what one of the agents above '
         'is told to do (its system instructions), otherwise "code".\n'
@@ -171,6 +195,7 @@ class MistralRemediationAgent:
         eval_summary: List[Dict[str, Any]],
         prerequisites: Dict[str, Any],
         agent_config: Optional[Dict[str, Any]] = None,
+        trace_agent_instructions: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         try:
             agent_id = agent_config.get("id") if agent_config else None
@@ -199,7 +224,7 @@ Current System Instructions:
 
 === TELEMETRY PREREQUISITES ===
 {prerequisites_json(prerequisites, 4000)}
-{_fix_location_section(prerequisites, agent_config)}"""
+{_fix_location_section(prerequisites, agent_config, trace_agent_instructions)}"""
 
             result = run_agent_turn(
                 model=self.model_name,
@@ -214,6 +239,8 @@ Current System Instructions:
             if "target_agent_name" not in parsed or not parsed["target_agent_name"]:
                 parsed["target_agent_name"] = agent_name
             return parsed
+        except MistralAPIError:
+            raise
         except Exception as exc:
             return {
                 "root_cause": f"Remediation Agent error: {exc}",
@@ -236,6 +263,7 @@ def synthesize_agent_remediation(
     eval_summary: List[Dict[str, Any]],
     prerequisites: Dict[str, Any],
     agent_config: Optional[Dict[str, Any]] = None,
+    trace_agent_instructions: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Compatibility wrapper delegating to MistralRemediationAgent."""
     agent = MistralRemediationAgent()
@@ -245,6 +273,7 @@ def synthesize_agent_remediation(
         eval_summary=eval_summary,
         prerequisites=prerequisites,
         agent_config=agent_config,
+        trace_agent_instructions=trace_agent_instructions,
     )
 
 
@@ -391,6 +420,8 @@ Return ONLY a valid JSON object containing "batch_diagnoses".
                 parsed = {"batch_diagnoses": parsed if isinstance(parsed, list) else [parsed]}
 
             return parsed
+        except MistralAPIError:
+            raise
         except Exception as exc:
             log.error("[%s] Batch remediation failed: %s", _origin, exc)
             fallback_diagnoses = []

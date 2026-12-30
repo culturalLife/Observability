@@ -14,7 +14,7 @@ import logging
 from typing import Any, Optional
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import AgentNotFoundError, MistralAPIError
+from app.core.exceptions import AgentNotFoundError, MistralAPIError, MistralRateLimitError
 from app.integrations.mistral.agents import fetch_agent_config, list_agents
 
 log = logging.getLogger("mistral_obs.routes.agents")
@@ -31,6 +31,8 @@ def get_agents_list(
     """
     try:
         return list_agents(page_size=page_size, page_token=page_token)
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
@@ -46,6 +48,8 @@ def get_agent(agent_id: str) -> dict[str, Any]:
         return fetch_agent_config(agent_id)
     except AgentNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:

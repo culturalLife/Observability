@@ -69,7 +69,8 @@ def registered_tool_map(tools: Optional[List[Any]]) -> Dict[str, Dict[str, Any]]
         fn = t.get("function") or {}
         name = fn.get("name") or t.get("name")
         if name:
-            tool_map[name] = fn.get("parameters") or {}
+            # Tool definitions from a trace have no "function" level
+            tool_map[name] = fn.get("parameters") or t.get("parameters") or {}
     return tool_map
 
 

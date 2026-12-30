@@ -36,8 +36,24 @@ class MistralObsError(Exception):
 
 # ── Mistral API ───────────────────────────────────────────────────────────────
 
+MISTRAL_BUSY_MESSAGE = "Mistral is busy. Try again later."
+
+
 class MistralAPIError(MistralObsError):
     """Raised when a Mistral SDK call fails."""
+
+
+class MistralRateLimitError(MistralAPIError):
+    """Raised when Mistral stays rate-limited (HTTP 429) after retries or wait budget."""
+
+    def __init__(
+        self,
+        message: str = MISTRAL_BUSY_MESSAGE,
+        origin: str = "",
+        retry_after_s: int | None = None,
+    ) -> None:
+        self.retry_after_s = retry_after_s
+        super().__init__(message, origin=origin)
 
 
 class APIKeyMissingError(MistralAPIError):

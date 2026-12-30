@@ -27,7 +27,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from app.core.identity import CURRENT_USER
+from app.core.identity import current_actor
 from app.repositories import annotations_repository as repo
 from app.repositories.annotations_repository import card_sub_id
 from app.services.evaluation import judge_input
@@ -104,7 +104,7 @@ def save(
     the previous re-run result is cleared, since it answered an older verdict.
     fix_card needs `card`; its copy is refreshed on every save.
     """
-    author = CURRENT_USER
+    author = current_actor()
     note = (comment or "").strip() or None
     fields: Dict[str, Any] = {
         "rating": rating,
@@ -217,7 +217,7 @@ def recheck(annotation_id: str) -> Dict[str, Any]:
         "input_source": source,
         "changed": str(judged["verdict"]) != str(snap.get("verdict")),
         "ran_at": _now(),
-        "ran_by": CURRENT_USER,
+        "ran_by": current_actor(),
     }
     updated = repo.update(annotation_id, {"recheck": result})
     if updated is None:
@@ -228,11 +228,11 @@ def recheck(annotation_id: str) -> Dict[str, Any]:
 # ── Feeding annotations into fix proposals ─────────────────────────────────────
 
 def _review(annotation: Dict[str, Any]) -> Dict[str, Any]:
+    """The part of a rating that goes to the model: never the author, which is an email address."""
     return {
         "rating": annotation.get("rating"),
         "corrected_verdict": annotation.get("corrected_verdict"),
         "comment": annotation.get("comment"),
-        "author": annotation.get("author"),
     }
 
 
@@ -244,7 +244,8 @@ def _reviewer_entry(annotation: Dict[str, Any]) -> Dict[str, Any]:
     text += " Take this into account in the new proposal."
     return {
         "judge_id": REVIEWER_ENTRY_ID,
-        "judge_name": f"Human reviewer ({annotation.get('author')})",
+        # No name: this text goes to the model, and the author is an email address.
+        "judge_name": "Human reviewer",
         # An N/A verdict, so code that scores verdicts skips this entry.
         "verdict": "N/A (reviewer note)",
         "analysis": text,
@@ -274,8 +275,9 @@ def with_human_review(
     if not annotations:
         return findings, False
 
+    # Newest first, so reversed() lets the newest rating win when several reviewers rated a verdict.
     by_judge = {
-        a["sub_id"]: a for a in annotations if a.get("target_type") == "judge_verdict" and a.get("rating")
+        a["sub_id"]: a for a in reversed(annotations) if a.get("target_type") == "judge_verdict" and a.get("rating")
     }
     findings = [
         {**e, "human_review": _review(by_judge[str(e.get("judge_id"))])} if str(e.get("judge_id")) in by_judge else e

@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthGate } from "@/components/auth/AuthGate";
 import { AppShell } from "@/components/layout/AppShell";
 import { FilterProvider } from "@/context/filter-context";
 
@@ -147,12 +148,14 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <FilterProvider>
-        <AppShell>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-        </AppShell>
-      </FilterProvider>
+      <AuthGate>
+        <FilterProvider>
+          <AppShell>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </AppShell>
+        </FilterProvider>
+      </AuthGate>
     </QueryClientProvider>
   );
 }

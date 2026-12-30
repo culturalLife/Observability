@@ -345,6 +345,41 @@ def resolve_target_agent_config(
     return None
 
 
+MAX_TRACE_AGENTS_READ = 5
+
+
+def read_trace_agent_instructions(trace_id: str, prereqs: dict[str, Any]) -> dict[str, str]:
+    """
+    The current instructions of the deployed agents seen in the trace, by agent id.
+
+    A failure recorded on a workflow span can come from what one of its agents is told to do;
+    the diagnosis can only see that when it has the instructions. Agents that cannot be read are
+    left out and logged, because the instruction route is not possible for them.
+    """
+    found: dict[str, str] = {}
+    unreadable: list[str] = []
+    for agent in (prereqs.get("discovered_agents") or [])[:MAX_TRACE_AGENTS_READ]:
+        agent_id = str(agent.get("id") or "")
+        if not agent_id:
+            continue
+        if not is_cloud_agent_id(agent_id):
+            unreadable.append(f"{agent.get('name')} ({agent_id})")
+            continue
+        try:
+            instructions = str(fetch_agent_config(agent_id).get("instructions") or "")
+        except Exception as exc:
+            log.warning("Could not read agent %s for the diagnosis of %s: %s", agent_id, trace_id, exc)
+            continue
+        if instructions:
+            found[agent_id] = instructions
+    if unreadable:
+        log.warning(
+            "Trace %s uses agents that are not /v2/agents deployments: %s. Their instructions cannot be "
+            "read or fixed, so the card can only take the code route.", trace_id, ", ".join(unreadable),
+        )
+    return found
+
+
 def generate_remediation_card(
     trace_id: str,
     prereqs: dict[str, Any],
@@ -400,6 +435,7 @@ def generate_remediation_card(
         eval_summary=evaluation_summary,
         prerequisites=prereqs,
         agent_config=agent_config,
+        trace_agent_instructions=None if agent_config else read_trace_agent_instructions(trace_id, prereqs),
     )
 
     target_agent_id = (

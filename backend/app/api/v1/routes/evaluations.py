@@ -12,7 +12,7 @@ import logging
 from typing import Any
 from fastapi import APIRouter, HTTPException
 
-from app.core.exceptions import MistralAPIError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError
 from app.schemas.evaluations import BatchEvaluationRequest
 from app.services.evaluation.trace_eval_service import scan_and_remediate_trace_batch
 
@@ -41,6 +41,8 @@ def run_batch_evaluation(payload: BatchEvaluationRequest) -> dict[str, Any]:
             evaluation_packages=payload.evaluation_packages,
         )
         return result
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         log.error("[%s] API error: %s", _origin, exc)
         raise HTTPException(status_code=502, detail=str(exc)) from exc

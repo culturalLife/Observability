@@ -31,6 +31,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
+from app.core.exceptions import MISTRAL_BUSY_MESSAGE
+from app.services.autofix.model_routing import (
+    classify_defect,
+    extract_function_source,
+    get_routing_targets,
+    normalize_mode,
+    select_model,
+)
 from . import runs
 from .calibration import calibrate_test_file, calibration_feedback
 from .fingerprint import expected_fingerprint, failure_line
@@ -202,14 +210,15 @@ def _gate(name: str, label: str, passed: bool, detail: str, skipped: bool = Fals
 
 
 def _error_result(req: VerifyRequest, message: str, check: str, start: float, run_id: Optional[str] = None,
-                  function_name: str = "", module_path: str = "") -> Dict[str, Any]:
+                  function_name: str = "", module_path: str = "", attempts: int = 0,
+                  routing: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return build_verification_verdict(
         run_id=run_id, target_file=req.target_file, failing_component=req.failing_component,
         function_name=function_name, module_path=module_path, verification_level=LEVEL_FAILED,
         duration_ms=runs.elapsed_ms(start),
         checks=[{"check": check, "name": check.replace("_", " ").capitalize(), "passed": False, "detail": message}],
         gates=[], tests=[], calibration={}, unified_diff="", patched_code="", summary_text=message,
-        root_cause=req.root_cause, error=message,
+        root_cause=req.root_cause, error=message, attempts=attempts, routing=routing,
     )
 
 
@@ -292,8 +301,10 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
         AUTOFIX_MAX_FIX_ATTEMPTS,
         AUTOFIX_MAX_TEST_ROUNDS,
         AUTOFIX_PYTEST_TIMEOUT_S,
+        AUTOFIX_ROUTING,
         AUTOFIX_TYPE_CHECK_BLOCKING,
         LOCAL_REPO_PATH,
+        VIBE_MODEL,
     )
     from app.services.autofix.apply_service import check_remote_base_match
     from app.services.autofix.local_code_reader import _file_path_to_module, extract_callable_metadata
@@ -421,6 +432,55 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
         expected = expected_fingerprint(bundle, req.anomaly_category, target_file, function_name)
         kind = expected["kind"]
 
+        # ── Model selection (Switchyard) ─────────────────────────────────────
+        routing_mode = normalize_mode(AUTOFIX_ROUTING)
+        routing_targets = get_routing_targets() if routing_mode == "on" else {}
+        if routing_mode == "off":
+            defect_class = "complex"
+            routing: Dict[str, Any] = {
+                "mode": "off",
+                "defect_class": None,
+                "reason": "Model routing disabled (AUTOFIX_ROUTING=off).",
+                "used_judge": False,
+                "used_fallback": False,
+                "judge_model": None,
+                "latency_ms": 0.0,
+                "error": None,
+                "attempts": [],
+            }
+        else:
+            fn_code_parts = [
+                extract_function_source(original_codes[t["file"]], t["function"])
+                for t in allowed_targets
+                if t["file"] in original_codes
+            ]
+            exc_info = bundle.get("exception") if isinstance(bundle.get("exception"), dict) else {}
+            exc_text = str(
+                summary.get("exception")
+                or " ".join(str(exc_info.get(k) or "") for k in ("type", "message")).strip()
+                or "none"
+            )
+            cls_result = classify_defect(
+                defect_type=kind,
+                exception_text=exc_text,
+                root_cause=req.root_cause,
+                proposed_fix=req.actionable_fix,
+                function_count=len(allowed_targets),
+                function_code="\n\n".join(p for p in fn_code_parts if p),
+            )
+            defect_class = cls_result.defect_class
+            routing = {
+                "mode": routing_mode,
+                **cls_result.to_dict(),
+                "attempts": [],
+            }
+            runs.save_log(run_id, "routing_decision.json", json.dumps(routing, indent=2, default=str))
+            events.emit({"type": "routing", **routing})
+            events.log(
+                f"[routing] mode={routing_mode} class={defect_class} "
+                f"reason={cls_result.reason} ({cls_result.latency_ms:.0f}ms)"
+            )
+
         slug = _slug(function_name, req.trace_id, run_id)
         test_file = f"{AUTOFIX_DIR}/test_{slug}.py"
         fixture_rel = f"{AUTOFIX_DIR}/fixtures/{slug}.json"
@@ -461,8 +521,36 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
                                    module_path=module_path, fixture_name=slug, kind=kind, expected=expected,
                                    round_number=rnd, feedback=feedback)
             runs.save_log(run_id, f"author_round{rnd}_prompt.txt", prompt)
-            vibe = run_vibe(prompt, sandbox, env, label="test author", event_callback=event_callback)
+            model_step = select_model(
+                routing_mode, defect_class, rnd,
+                targets=routing_targets, fallback_model=VIBE_MODEL,
+            )
+            vibe_home = runs.run_dir(run_id) / "vibe_home" / f"author_{rnd}"
+            vibe = run_vibe(
+                prompt, sandbox, env, label="test author", event_callback=event_callback,
+                model=model_step.alias if model_step.routed else None,
+                model_id=model_step.model_id if model_step.routed else None,
+                thinking=model_step.thinking,
+                vibe_home=vibe_home,
+            )
+            routing["attempts"].append({
+                "role": "test_author",
+                "attempt": rnd,
+                "model": vibe.model or model_step.alias,
+                "model_id": model_step.model_id,
+                "thinking": model_step.thinking,
+                "duration_s": round(vibe.duration_s, 2),
+                "tokens": vibe.tokens,
+                "rate_limited": vibe.rate_limited,
+            })
             runs.save_log(run_id, f"author_round{rnd}_transcript.txt", vibe.output)
+            if vibe.rate_limited:
+                events.step(2, MISTRAL_BUSY_MESSAGE, status="error")
+                return _error_result(
+                    req, MISTRAL_BUSY_MESSAGE, "rate_limit", start,
+                    run_id=run_id, function_name=function_name, module_path=module_path,
+                    attempts=0, routing=routing,
+                )
 
             ok_scope, violations = verify_tree_integrity(sandbox, snap_author, test_file)
             scope_note = ""
@@ -483,6 +571,10 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
                 events.emit({"type": "test_result", "phase": "before", "nodeid": d["nodeid"], "role": d["role"],
                              "passed": d["before"] == "passed", "valid": d["valid"], "detail": d["reason"]})
             if cal.get("calibrated"):
+                break
+            if cal.get("harness_blocked"):
+                events.log(f"[test author] stopped: Auto-Fix could not import {module_path} to count calls "
+                           f"({cal.get('spy_error')}); another test cannot fix that.")
                 break
             feedback = "\n".join(filter(None, [scope_note, calibration_feedback(cal)]))
 
@@ -557,8 +649,36 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
                                   test_ids=accepted_ids, pytest_cmd=pytest_cmd, attempt=attempt,
                                   reproduced=calibrated, feedback=feedback, allowed_targets=allowed_targets)
             runs.save_log(run_id, f"fixer_attempt{attempt}_prompt.txt", prompt)
-            vibe = run_vibe(prompt, sandbox, env, label="fixer", event_callback=event_callback)
+            model_step = select_model(
+                routing_mode, defect_class, attempt,
+                targets=routing_targets, fallback_model=VIBE_MODEL,
+            )
+            vibe_home = runs.run_dir(run_id) / "vibe_home" / f"fixer_{attempt}"
+            vibe = run_vibe(
+                prompt, sandbox, env, label="fixer", event_callback=event_callback,
+                model=model_step.alias if model_step.routed else None,
+                model_id=model_step.model_id if model_step.routed else None,
+                thinking=model_step.thinking,
+                vibe_home=vibe_home,
+            )
+            routing["attempts"].append({
+                "role": "fixer",
+                "attempt": attempt,
+                "model": vibe.model or model_step.alias,
+                "model_id": model_step.model_id,
+                "thinking": model_step.thinking,
+                "duration_s": round(vibe.duration_s, 2),
+                "tokens": vibe.tokens,
+                "rate_limited": vibe.rate_limited,
+            })
             runs.save_log(run_id, f"fixer_attempt{attempt}_transcript.txt", vibe.output)
+            if vibe.rate_limited:
+                events.step(4, MISTRAL_BUSY_MESSAGE, status="error")
+                return _error_result(
+                    req, MISTRAL_BUSY_MESSAGE, "rate_limit", start,
+                    run_id=run_id, function_name=function_name, module_path=module_path,
+                    attempts=attempt - 1, routing=routing,
+                )
 
             patched_codes = {rel: _read(sandbox / rel).replace("\r\n", "\n") for rel in allowed_files}
             changed_files = [rel for rel in allowed_files if patched_codes[rel].strip() != original_codes[rel].strip()]
@@ -631,7 +751,7 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
             },
             unified_diff=unified_diff, patched_code=patched_code, summary_text=summary_text,
             root_cause=req.root_cause, replay_summary=summary, test_file=test_file if test_code else None,
-            test_code=test_code, attempts=attempt, warnings=warnings,
+            test_code=test_code, attempts=attempt, warnings=warnings, routing=routing,
         )
         runs.write_run(run_id, {
             "run_id": run_id,
@@ -649,6 +769,7 @@ def run_verification(req: VerifyRequest, event_callback: EventCallback = None) -
             "test_file": test_file if test_code else None,
             "conftest_bootstrapped": bool(conftest_written and test_code is not None),
             "stacked_on": req.stack_on_run_id,
+            "routing": routing,
             "applied": None,
             "result": {k: v for k, v in result.items() if k not in ("patched_code", "test_code")},
         })

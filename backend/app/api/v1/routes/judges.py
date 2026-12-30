@@ -17,7 +17,7 @@ from __future__ import annotations
 from typing import Any, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import JudgeNotFoundError, MistralAPIError
+from app.core.exceptions import JudgeNotFoundError, MistralAPIError, MistralRateLimitError
 from app.catalog.llm_providers import (
     get_provider_status_list,
     save_provider_credentials,
@@ -44,7 +44,7 @@ router = APIRouter()
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/judges/providers", tags=["Judges"])
-async def list_providers() -> dict[str, Any]:
+def list_providers() -> dict[str, Any]:
     """
     Returns supported LLM providers, curated model lists, and backend credential status.
     """
@@ -56,7 +56,7 @@ async def list_providers() -> dict[str, Any]:
 
 
 @router.post("/judges/providers/test", tags=["Judges"])
-async def test_provider_credentials(payload: TestProviderCredentialsRequest) -> dict[str, Any]:
+def test_provider_credentials(payload: TestProviderCredentialsRequest) -> dict[str, Any]:
     """
     Tests credentials against target provider and returns live verified models.
     """
@@ -71,7 +71,7 @@ async def test_provider_credentials(payload: TestProviderCredentialsRequest) -> 
 
 
 @router.post("/judges/credentials", tags=["Judges"])
-async def save_credentials(payload: SaveCredentialsRequest) -> dict[str, Any]:
+def save_credentials(payload: SaveCredentialsRequest) -> dict[str, Any]:
     """
     Saves or updates API credentials for a specific provider in the backend .env file.
     """
@@ -88,7 +88,7 @@ async def save_credentials(payload: SaveCredentialsRequest) -> dict[str, Any]:
 
 
 @router.get("/judges/detectors", tags=["Judges"])
-async def list_token_detectors() -> dict[str, Any]:
+def list_token_detectors() -> dict[str, Any]:
     """
     Returns the unified catalog of deterministic Token Efficiency detectors.
     """
@@ -97,7 +97,7 @@ async def list_token_detectors() -> dict[str, Any]:
 
 
 @router.get("/judges", tags=["Judges"])
-async def list_judges(
+def list_judges(
     type_filter: Optional[List[str]] = Query(None, description="Filter by type: REGRESSION, CLASSIFICATION"),
     model_filter: Optional[List[str]] = Query(None, description="Filter by model name"),
     provider_filter: Optional[List[str]] = Query(None, description="Filter by provider: mistral, openai, anthropic, nvidia, groq, google, custom"),
@@ -117,6 +117,8 @@ async def list_judges(
             page_size=page_size,
             page=page,
         )
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -124,7 +126,7 @@ async def list_judges(
 
 
 @router.post("/judges", tags=["Judges"], status_code=201)
-async def create_judge(payload: CreateJudgeRequest) -> dict[str, Any]:
+def create_judge(payload: CreateJudgeRequest) -> dict[str, Any]:
     """
     Creates a new classification or regression judge rubric across any supported LLM provider.
     """
@@ -149,6 +151,8 @@ async def create_judge(payload: CreateJudgeRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -156,7 +160,7 @@ async def create_judge(payload: CreateJudgeRequest) -> dict[str, Any]:
 
 
 @router.get("/judges/{judge_id}", tags=["Judges"])
-async def get_judge(judge_id: str) -> dict[str, Any]:
+def get_judge(judge_id: str) -> dict[str, Any]:
     """
     Returns full details for a single judge definition.
     """
@@ -164,6 +168,8 @@ async def get_judge(judge_id: str) -> dict[str, Any]:
         return get_judge_detail(judge_id)
     except JudgeNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -171,7 +177,7 @@ async def get_judge(judge_id: str) -> dict[str, Any]:
 
 
 @router.post("/judges/{judge_id}/eval", tags=["Judges"])
-async def eval_conversation(judge_id: str, payload: EvalConversationRequest) -> dict[str, Any]:
+def eval_conversation(judge_id: str, payload: EvalConversationRequest) -> dict[str, Any]:
     """
     Runs live evaluation on a conversation payload using a specific judge.
     """
@@ -187,6 +193,8 @@ async def eval_conversation(judge_id: str, payload: EvalConversationRequest) -> 
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -194,7 +202,7 @@ async def eval_conversation(judge_id: str, payload: EvalConversationRequest) -> 
 
 
 @router.delete("/judges/{judge_id}", tags=["Judges"])
-async def delete_judge(judge_id: str) -> dict[str, Any]:
+def delete_judge(judge_id: str) -> dict[str, Any]:
     """
     Deletes a judge definition by ID.
     """
@@ -202,6 +210,8 @@ async def delete_judge(judge_id: str) -> dict[str, Any]:
         return remove_judge(judge_id)
     except JudgeNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

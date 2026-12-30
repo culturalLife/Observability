@@ -29,19 +29,24 @@ export function wantsNote(rating: AnnotationRating | null | undefined): boolean 
   return rating === "partial" || rating === "disagree";
 }
 
-export function annotationKey(type: AnnotationTargetType, targetId: string, subId: string): string {
-  return `${type}|${targetId}|${subId}`;
-}
-
 /** sub_id of a fix card: the component + category pair Auto-Fix history keys fixes by. */
 export function cardSubId(component: string, category: string | null | undefined): string {
   return `${component.trim()}|${(category || "OTHER").trim()}`;
 }
 
-export function indexAnnotations(list: Annotation[] | undefined): Map<string, Annotation> {
-  const map = new Map<string, Annotation>();
-  for (const a of list ?? []) map.set(annotationKey(a.target_type, a.target_id, a.sub_id), a);
-  return map;
+/** The reviews of one verdict or fix card: the user's own, which can be edited, and all others. */
+export function reviewsOf(
+  list: Annotation[] | undefined,
+  target: { type: AnnotationTargetType; id: string; subId: string },
+  author: string | undefined,
+): { mine: Annotation | undefined; others: Annotation[] } {
+  const all = (list ?? []).filter(
+    (a) => a.target_type === target.type && a.target_id === target.id && a.sub_id === target.subId,
+  );
+  return {
+    mine: all.find((a) => a.author === author),
+    others: all.filter((a) => a.author !== author),
+  };
 }
 
 /** Puts a saved annotation into a cached list, replacing the previous version. */

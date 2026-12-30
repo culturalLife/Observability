@@ -158,5 +158,7 @@ def fetch_event(event_id: str) -> dict[str, Any]:
             "tool_definitions": llm_span.get("tool_definitions"),
             "spans": spans,
         }
+    except (APIKeyMissingError, MistralAPIError):
+        raise
     except Exception as exc:
         raise MistralAPIError(f"Failed to fetch event detail {event_id!r}: {exc}", origin=_origin) from exc

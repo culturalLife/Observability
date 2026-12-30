@@ -17,6 +17,7 @@ Older plans, audits, reviews, journals and specs that no longer match the code a
 
 | Document | What it covers |
 |---|---|
+| [CURRENT_PLAN.md](CURRENT_PLAN.md) | The open work and its sequence: agents card, alerts, scheduled checks, and what remains from earlier plans |
 | [AUTOFIX_EXPLAINED.md](AUTOFIX_EXPLAINED.md) | Auto-Fix from zero: detection, Route B (test-first code fixes with the pytest engine: trace replay, reproduction test, fixer, gates, commit) in depth, batch mode, reference tables and setup on a new machine |
 | [backend/autofix/PYTEST_VERIFICATION_ENGINE.md](backend/autofix/PYTEST_VERIFICATION_ENGINE.md) | Route B deep dive: sandbox, replay bundle, calibration, frozen tests, deterministic gates and apply |
 | [backend/autofix/ROUTE_A_HOW_IT_WORKS.md](backend/autofix/ROUTE_A_HOW_IT_WORKS.md) | Route A step by step: fixing a cloud agent's instructions with candidates, the metric matrix, gates and DSPy/GEPA |

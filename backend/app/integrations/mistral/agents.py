@@ -36,7 +36,7 @@ from app.integrations.mistral.agents_runtime import (
     is_v2_agent_id,
     run_sync,
 )
-from app.integrations.mistral.utils import is_not_found_error
+from app.integrations.mistral.utils import is_not_found_error, maybe_json
 
 log = logging.getLogger("mistral_obs.mistral.agents")
 
@@ -82,7 +82,8 @@ def _extract_v2_span_metadata(agent_id: str) -> Dict[str, Any]:
                 if instr:
                     meta["instructions"] = str(instr)
             if not meta.get("tools"):
-                tools = attrs.get("gen_ai.tool.definitions")
+                # A span attribute cannot hold a list of objects, so this is usually JSON text
+                tools = maybe_json(attrs.get("gen_ai.tool.definitions"))
                 if isinstance(tools, list) and tools:
                     meta["tools"] = tools
             if meta.get("model") and meta.get("instructions"):
@@ -131,21 +132,37 @@ def _normalize_v2_detail(detail: AgentDetailResponse) -> Dict[str, Any]:
 
 
 async def _v2_list_agents(page_size: int, page_token: Optional[str]) -> tuple[List[Dict[str, Any]], Optional[str]]:
-    async with get_agents_client() as client:
-        res = await client.list_agents(limit=page_size, cursor=page_token)
+    from app.integrations.mistral.rate_limiter import get_mistral_limiter
+
+    async def _call():
+        async with get_agents_client() as client:
+            return await client.list_agents(limit=page_size, cursor=page_token)
+
+    res = await get_mistral_limiter().call_async(_call, origin="agents.list_agents")
     items = [_normalize_v2_summary(item) for item in (res.items or [])]
     return items, res.next_cursor
 
 
 async def _v2_get_agent(agent_id: str) -> AgentDetailResponse:
+    from app.integrations.mistral.rate_limiter import get_mistral_limiter
+
     parsed = UUID(agent_id.strip())
-    async with get_agents_client() as client:
-        return await client.get_agent(parsed)
+
+    async def _call():
+        async with get_agents_client() as client:
+            return await client.get_agent(parsed)
+
+    return await get_mistral_limiter().call_async(_call, origin="agents.get_agent")
 
 
 async def _v2_get_agent_by_name(agent_name: str) -> AgentDetailResponse:
-    async with get_agents_client() as client:
-        return await client.get_agent_by_name(agent_name)
+    from app.integrations.mistral.rate_limiter import get_mistral_limiter
+
+    async def _call():
+        async with get_agents_client() as client:
+            return await client.get_agent_by_name(agent_name)
+
+    return await get_mistral_limiter().call_async(_call, origin="agents.get_agent_by_name")
 
 
 def list_agents(page_size: int = 50, page_token: Optional[str] = None) -> dict[str, Any]:
@@ -154,7 +171,7 @@ def list_agents(page_size: int = 50, page_token: Optional[str] = None) -> dict[s
     ensure_mistral_env()
     try:
         agents, next_token = run_sync(_v2_list_agents(page_size, page_token))
-    except APIKeyMissingError:
+    except (APIKeyMissingError, MistralAPIError):
         raise
     except Exception as exc:
         raise MistralAPIError(f"Mistral /v2/agents list failed: {exc}", origin=_origin) from exc
@@ -167,6 +184,8 @@ def get_agent_by_name(name: str) -> Optional[dict[str, Any]]:
     try:
         ensure_mistral_env()
         return _normalize_v2_detail(run_sync(_v2_get_agent_by_name(name)))
+    except MistralAPIError:
+        raise
     except Exception as exc:
         log.warning("[%s] Failed to fetch agent by name %r: %s", _origin, name, exc)
     return None
@@ -192,7 +211,7 @@ def fetch_agent_config(agent_id: str) -> dict[str, Any]:
     try:
         detail = run_sync(_v2_get_agent(agent_id) if by_id else _v2_get_agent_by_name(agent_id))
         return _normalize_v2_detail(detail)
-    except APIKeyMissingError:
+    except (APIKeyMissingError, MistralAPIError):
         raise
     except Exception as exc:
         if is_not_found_error(exc):

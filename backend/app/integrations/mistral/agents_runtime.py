@@ -342,6 +342,8 @@ async def run_agent_turn_async(
     if model_override is None:
         ensure_mistral_env()
 
+    from app.integrations.mistral.rate_limiter import get_mistral_limiter
+
     usage_totals = {"input_tokens": 0, "output_tokens": 0}
     usage_hook = UsageRecorderHook(usage_totals)
     agent = build_plain_agent(
@@ -360,20 +362,30 @@ async def run_agent_turn_async(
         model_override=model_override,
     )
 
-    state = await agent.run(
-        prompt,
-        output_type=output_type,
-        on_client_tool=on_client_tool,
-        timeout=timeout,
+    async def _run_once() -> AgentTurnResult:
+        state = await agent.run(
+            prompt,
+            output_type=output_type,
+            on_client_tool=on_client_tool,
+            timeout=timeout,
+        )
+        try:
+            return _normalize_turn_state(state, usage_totals)
+        finally:
+            if isinstance(state, (agents.Blocked, agents.Running)):
+                try:
+                    await agent.session(state.session_id).cancel()
+                except Exception as cancel_exc:
+                    log.debug("[agents_runtime] Failed cancelling paused session %s: %s", state.session_id, cancel_exc)
+
+    def _is_rate_limited(result: AgentTurnResult) -> bool:
+        return result.status == "failed" and result.error_code == "completion_rate_limited"
+
+    return await get_mistral_limiter().call_async(
+        _run_once,
+        origin=f"agents_runtime:{name}",
+        is_rate_limited_result=_is_rate_limited,
     )
-    try:
-        return _normalize_turn_state(state, usage_totals)
-    finally:
-        if isinstance(state, (agents.Blocked, agents.Running)):
-            try:
-                await agent.session(state.session_id).cancel()
-            except Exception as cancel_exc:
-                log.debug("[agents_runtime] Failed cancelling paused session %s: %s", state.session_id, cancel_exc)
 
 
 def run_agent_turn(**kwargs: Any) -> AgentTurnResult:

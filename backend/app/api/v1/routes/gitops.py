@@ -28,7 +28,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.core.exceptions import MistralAPIError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError
+from app.core.identity import keep_actor
 from app.integrations.mistral.agents_runtime import is_cloud_agent_id
 from app.schemas.gitops import (
     ApplyFixRequest,
@@ -140,6 +141,8 @@ def propose_gitops_fix(payload: ProposeFixRequest) -> dict[str, Any]:
         if isinstance(exc, ValueError):
             log.error("[%s] Validation error: %s", _origin, exc)
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if isinstance(exc, MistralRateLimitError):
+            raise
         if isinstance(exc, MistralAPIError):
             log.error("[%s] Mistral API error: %s", _origin, exc)
             raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -176,7 +179,6 @@ def _verify_kwargs(payload: VerifyFixRequest) -> Dict[str, Any]:
         anomaly_category=payload.anomaly_category or "",
         patch_type=payload.patch_type or "CODE_LOGIC_FIX",
         callable_metadata=payload.callable_metadata,
-        custom_repo_path=payload.custom_repo_path,
         target_repo=payload.target_repo,
         check_remote_base=payload.check_remote_base,
         allow_multi_target=payload.allow_multi_target,
@@ -233,7 +235,7 @@ def verify_gitops_fix_stream(payload: VerifyFixRequest) -> StreamingResponse:
         finally:
             event_q.put(None)
 
-    threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=keep_actor(worker), daemon=True).start()
 
     def stream_generator():
         while True:
@@ -274,6 +276,8 @@ def apply_gitops_fix(payload: ApplyFixRequest) -> dict[str, Any]:
         )
         if isinstance(exc, ValueError):
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if isinstance(exc, MistralRateLimitError):
+            raise
         if isinstance(exc, MistralAPIError):
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         log.error("[%s] Apply-fix failed: %s", _origin, exc)
@@ -316,6 +320,8 @@ def bulk_apply_gitops_fix(payload: BulkApplyFixRequest) -> dict[str, Any]:
     except ValueError as val_err:
         log.error("[%s] Validation error: %s", _origin, val_err)
         raise HTTPException(status_code=400, detail=str(val_err)) from val_err
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as api_err:
         log.error("[%s] Mistral API error: %s", _origin, api_err)
         raise HTTPException(status_code=502, detail=str(api_err)) from api_err
@@ -341,6 +347,8 @@ def generate_gitops_pr(payload: GeneratePrRequest) -> dict[str, Any]:
         records = fix_history.record_pr(repo_name=payload.target_repo or service.default_repo, result=result) or []
         result["history_ids"] = [r["id"] for r in records]
         return result
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as api_err:
         log.error("[%s] Mistral API error: %s", _origin, api_err)
         raise HTTPException(status_code=502, detail=str(api_err)) from api_err
@@ -362,6 +370,8 @@ def get_gitops_pr_status(
         return get_pr_ci_status(target_repo=target_repo, ref=ref, pr_number=pr_number)
     except ValueError as val_err:
         raise HTTPException(status_code=400, detail=str(val_err)) from val_err
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as api_err:
         raise HTTPException(status_code=502, detail=str(api_err)) from api_err
     except Exception as exc:
@@ -448,7 +458,7 @@ def batch_propose_fix(payload: BatchProposeFixRequest) -> dict[str, Any]:
         max_workers = min(4, len(file_sub_batch_map)) if file_sub_batch_map else 1
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {
-                executor.submit(_propose_for_file, fp, sbs): fp
+                executor.submit(keep_actor(_propose_for_file), fp, sbs): fp
                 for fp, sbs in file_sub_batch_map.items()
             }
             for future in as_completed(futures):
@@ -491,6 +501,11 @@ def batch_propose_fix(payload: BatchProposeFixRequest) -> dict[str, Any]:
             "batch_count": total_sub_batches,
             "proposals": all_proposals,
         }
+    except MistralRateLimitError:
+        raise
+    except MistralAPIError as api_err:
+        log.error("[%s] Batch proposal Mistral API error: %s", _origin, api_err)
+        raise HTTPException(status_code=502, detail=str(api_err)) from api_err
     except Exception as exc:
         log.error("[%s] Batch proposal failed: %s", _origin, exc)
         raise HTTPException(status_code=500, detail=f"Batch propose failed: {exc}") from exc

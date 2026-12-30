@@ -486,6 +486,7 @@ def _card_with_remediation(monkeypatch, remediation):
         for name in ("pyspark", "pyspark.sql", "pyspark.sql.functions", "pyspark.sql.types"):
             monkeypatch.setitem(__import__("sys").modules, name, MagicMock())
     import app.services.evaluation.trace_eval_service as TE
+    monkeypatch.setattr(TE, "fetch_agent_config", lambda agent_id: {"id": agent_id, "instructions": ""})
     monkeypatch.setattr(TE, "synthesize_agent_remediation", lambda **_: remediation)
     prereqs = {
         "failure_details": [{"failing_span": "damaged_delivery_workflow", "span_id": "s1"}],
@@ -524,6 +525,35 @@ def test_fix_location_question_only_asked_when_component_is_not_an_agent():
     assert '"fix_location"' in section and "CareIntakeAgent" in section and "OrderAgent" in section and '"x"' not in section
     assert _fix_location_section(prereqs, {"id": "00000000-0000-4000-8000-0000000000ca"}) == ""
     assert _fix_location_section({"discovered_agents": []}, None) == ""
+    told = _fix_location_section(prereqs, None, {v2_id: "Always use DD/MM/YYYY."})
+    assert "Always use DD/MM/YYYY." in told and told.count('"instructions"') == 1
+
+
+def test_diagnosis_gets_the_instructions_of_the_agents_in_the_trace(monkeypatch, caplog):
+    import app.services.evaluation.trace_eval_service as TE
+    good, broken = "00000000-0000-4000-8000-0000000000ca", "00000000-0000-4000-8000-0000000000f1"
+
+    def fetch(agent_id):
+        if agent_id == broken:
+            raise RuntimeError("503")
+        return {"id": agent_id, "instructions": "Always use DD/MM/YYYY."}
+
+    seen = {}
+    monkeypatch.setattr(TE, "fetch_agent_config", fetch)
+    monkeypatch.setattr(TE, "synthesize_agent_remediation", lambda **kw: seen.update(kw) or {
+        "fix_location": "agent_instructions", "target_agent_name": "PickupAgent", "recommended_fix": {}})
+    prereqs = {
+        "failure_details": [{"failing_span": "pickup_workflow", "span_id": "s1"}],
+        "discovered_agents": [
+            {"id": good, "name": "PickupAgent"}, {"id": broken, "name": "OtherAgent"},
+            {"id": "ag_01a18629ba4f74a38762825f61c327b8", "name": "OldAgent"},
+        ],
+    }
+    with caplog.at_level("WARNING"):
+        card = TE.generate_remediation_card("nw-1", prereqs, [], "TOOL_INVALID_ARGUMENTS", all_workspace_agents=[])
+    assert seen["trace_agent_instructions"] == {good: "Always use DD/MM/YYYY."}
+    assert card["target_agent_id"] == good
+    assert "OldAgent" in caplog.text and "not /v2/agents" in caplog.text
 
 
 # ── DSPy / GEPA wiring (offline: agent, judges and reflection LM mocked) ─────

@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from app.core.config import (
+    AUTOFIX_MAX_ALLOWED_TARGETS,
     DEFAULT_GITHUB_REPO,
     GITHUB_PAT,
     LOCAL_REPO_PATH,
@@ -169,6 +170,8 @@ def propose_fix(
             preventative_measures = [str(m) for m in agent_output["preventative_measures"]]
 
         log.info("[%s] MistralRemediationAgent — diagnosis complete", _origin)
+    except MistralAPIError:
+        raise
     except Exception as agent_err:
         log.warning("[%s] MistralRemediationAgent failed: %s — falling back to telemetry extraction",
                     _origin, agent_err)
@@ -215,6 +218,7 @@ def propose_fix(
         "target_file": file_path,
         "target_resolved_by": resolved_by,
         "suggested_targets": suggested_targets,
+        "max_targets": AUTOFIX_MAX_ALLOWED_TARGETS,
         "target_repo": target_repo or DEFAULT_GITHUB_REPO,
         "agent_id": "local:MistralRemediationAgent",
         "root_cause": verbal_diag,

@@ -27,6 +27,7 @@ import {
   Copy,
   ExternalLink,
 } from "lucide-react";
+import { Can } from "@/context/auth-context";
 import { PageHeader } from "@/components/layout/AppShell";
 import { PanelCard, popVar } from "@/components/shared/primitives";
 import {
@@ -700,13 +701,15 @@ function RecordsDrawer({
             <p className="mt-0.5 font-semibold leading-tight">{dataset.name}</p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowAddRecord(true)}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-foreground"
-              style={{ background: popVar.violet }}
-            >
-              <Plus size={12} /> Add item
-            </button>
+            <Can permission="datasets:write">
+              <button
+                onClick={() => setShowAddRecord(true)}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-foreground"
+                style={{ background: popVar.violet }}
+              >
+                <Plus size={12} /> Add item
+              </button>
+            </Can>
             <button
               onClick={onClose}
               className="rounded-lg p-1.5 text-muted-foreground hover:bg-elevated hover:text-foreground"
@@ -737,12 +740,14 @@ function RecordsDrawer({
             <div className="flex flex-col items-center justify-center gap-3 pt-16 text-center text-muted-foreground">
               <Inbox size={32} strokeWidth={1.5} />
               <p className="text-sm">No records in this dataset yet.</p>
-              <button
-                onClick={() => setShowAddRecord(true)}
-                className="mt-2 text-xs text-accent-foreground underline underline-offset-2"
-              >
-                Add your first evaluation record
-              </button>
+              <Can permission="datasets:write">
+                <button
+                  onClick={() => setShowAddRecord(true)}
+                  className="mt-2 text-xs text-accent-foreground underline underline-offset-2"
+                >
+                  Add your first evaluation record
+                </button>
+              </Can>
             </div>
           )}
 
@@ -1064,14 +1069,16 @@ function DatasetCard({
             />
           </button>
 
-          <button
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-            title="Delete dataset"
-            className="flex size-[30px] items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-          >
-            <Trash2 size={13} />
-          </button>
+          <Can permission="datasets:write">
+            <button
+              onClick={handleDelete}
+              disabled={deleteMutation.isPending}
+              title="Delete dataset"
+              className="flex size-[30px] items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+            >
+              <Trash2 size={13} />
+            </button>
+          </Can>
         </div>
       </PanelCard>
     </motion.div>
@@ -1107,14 +1114,16 @@ function Datasets() {
               <RefreshCw size={12} className={isFetching ? "animate-spin" : ""} />
               Refresh
             </button>
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-foreground transition-opacity hover:opacity-90"
-              style={{ background: popVar.violet }}
-            >
-              <Plus size={13} />
-              New dataset
-            </button>
+            <Can permission="datasets:write">
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-foreground transition-opacity hover:opacity-90"
+                style={{ background: popVar.violet }}
+              >
+                <Plus size={13} />
+                New dataset
+              </button>
+            </Can>
           </div>
         }
       />
@@ -1190,13 +1199,15 @@ function Datasets() {
             </p>
           </div>
           {!activeSearch && (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-foreground"
-              style={{ background: popVar.violet }}
-            >
-              <Plus size={14} /> New dataset
-            </button>
+            <Can permission="datasets:write">
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-foreground"
+                style={{ background: popVar.violet }}
+              >
+                <Plus size={14} /> New dataset
+              </button>
+            </Can>
           )}
         </motion.div>
       )}

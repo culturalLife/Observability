@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any, Optional
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import MistralAPIError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError
 from app.schemas.events import SearchEventsRequest
 from app.services.telemetry.event_service import get_event_detail, get_events_search
 
@@ -22,7 +22,7 @@ router = APIRouter()
 
 @router.post("/events/search", tags=["Events"])
 @router.post("/v1/observability/chat-completion-events/search", tags=["Events"])
-async def search_events_route(
+def search_events_route(
     payload: Optional[SearchEventsRequest] = None,
     page_size: int = Query(50, ge=1, le=200),
     environment: str | None = Query(None, description="Filter by environment (see GET /api/filters)"),
@@ -39,6 +39,8 @@ async def search_events_route(
             cursor=cursor,
             environment=environment,
         )
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -46,12 +48,14 @@ async def search_events_route(
 
 
 @router.get("/events/{event_id}", tags=["Events"])
-async def get_event_route(event_id: str) -> dict[str, Any]:
+def get_event_route(event_id: str) -> dict[str, Any]:
     """
     Returns single event details by ID.
     """
     try:
         return get_event_detail(event_id)
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

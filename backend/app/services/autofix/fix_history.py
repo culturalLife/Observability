@@ -7,7 +7,7 @@ The GitOps routes and the Route A orchestrator call these functions after a step
 the browser never writes history. The `record_*` functions swallow their own errors (logged
 as warnings): a history problem must never fail the fix step that triggered it.
 
-There is no sign-in yet, so every human action is attributed to ACTOR_USER (app/core/identity.py).
+A step is credited to the signed-in user (app/core/identity.py) unless `actor` is given.
 """
 
 from __future__ import annotations
@@ -17,13 +17,12 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple, TypeVar
 
-from app.core.identity import CURRENT_USER, SYSTEM_ACTOR
+from app.core.identity import LOCAL_ACTOR, SYSTEM_ACTOR, current_actor
 from app.repositories import autofix_history_repository as repo
 from app.repositories.autofix_history_repository import SHIPPED, make_event, make_proposal
 
 log = logging.getLogger("mistral_obs.services.fix_history")
 
-ACTOR_USER = CURRENT_USER
 ACTOR_SYSTEM = SYSTEM_ACTOR
 
 # Where a finding came from: the judge scan in Auto-Fix Studio, or a bridge from another page.
@@ -76,6 +75,7 @@ def verification_summary(result: Dict[str, Any]) -> Dict[str, Any]:
         "test_file": result.get("test_file"),
         "warnings": result.get("warnings") or [],
         "duration_ms": result.get("duration_ms"),
+        "routing": result.get("routing"),
         "detail": _short(detail),
         "at": _now(),
     }
@@ -191,13 +191,13 @@ def record_proposal(
     anomaly_category: Optional[str],
     proposal: Dict[str, Any],
     source: Optional[str] = None,
-    actor: str = ACTOR_USER,
+    actor: Optional[str] = None,
     detail: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     return _propose(
         trace_id=trace_id, failing_component=failing_component,
         anomaly_category=anomaly_category or proposal.get("anomaly_category"),
-        route="code", source=_source(source), actor=actor,
+        route="code", source=_source(source), actor=actor or current_actor(),
         fields=_proposal_fields(proposal), detail=detail,
     )
 
@@ -213,14 +213,14 @@ def record_verification(
     source: Optional[str] = None,
     code_fix: Optional[Dict[str, Any]] = None,
     target_file: Optional[str] = None,
-    actor: str = ACTOR_USER,
+    actor: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Pass/fail from a finished verification, or `error` when the verification itself crashed."""
     proposal = {"code_fix": code_fix or {}, "target_file": target_file, "anomaly_category": anomaly_category}
-    record = _open_record(trace_id, failing_component, anomaly_category, source, proposal, actor)
+    record = _open_record(trace_id, failing_component, anomaly_category, source, proposal, actor or current_actor())
     if error is not None or result is None:
         return repo.transition(
-            record["id"], "error", event="verification_error", actor=actor,
+            record["id"], "error", event="verification_error", actor=actor or current_actor(),
             detail=_short(error or "Verification returned no result."),
         )
     summary = verification_summary(result)
@@ -231,7 +231,7 @@ def record_verification(
     else:
         status = "verification_failed"
     return repo.transition(
-        record["id"], status, event=status, actor=actor,
+        record["id"], status, event=status, actor=actor or current_actor(),
         detail=_verification_detail(summary), fields={"verification": summary},
     )
 
@@ -246,10 +246,10 @@ def record_commit(
     anomaly_category: Optional[str] = None,
     source: Optional[str] = None,
     proposal: Optional[Dict[str, Any]] = None,
-    actor: str = ACTOR_USER,
+    actor: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """A commit to the dev branch (the response of apply_service.apply_verified_run)."""
-    record = _open_record(trace_id, failing_component, anomaly_category, source, proposal, actor)
+    record = _open_record(trace_id, failing_component, anomaly_category, source, proposal, actor or current_actor())
     sha = result.get("commit_sha") or ""
     branch = result.get("branch") or "dev"
     commit = {
@@ -262,13 +262,13 @@ def record_commit(
         "at": _now(),
     }
     return repo.transition(
-        record["id"], "committed", event="committed", actor=actor,
+        record["id"], "committed", event="committed", actor=actor or current_actor(),
         detail=f"Committed {sha[:7] or '(no sha)'} to {branch}", fields={"commit": commit},
     )
 
 
 @_safe
-def record_pr(*, repo_name: Optional[str], result: Dict[str, Any], actor: str = ACTOR_USER) -> List[Dict[str, Any]]:
+def record_pr(*, repo_name: Optional[str], result: Dict[str, Any], actor: Optional[str] = None) -> List[Dict[str, Any]]:
     """
     The dev -> main PR carries every commit on dev, so every committed fix for this repo
     moves to pr_open with the same PR.
@@ -286,7 +286,7 @@ def record_pr(*, repo_name: Optional[str], result: Dict[str, Any], actor: str = 
         if (record.get("commit") or {}).get("repo") != target_repo:
             continue
         updated.append(repo.transition(
-            record["id"], "pr_open", event="pr_opened", actor=actor,
+            record["id"], "pr_open", event="pr_opened", actor=actor or current_actor(),
             detail=f"{label} opened (dev → main)", fields={"pr": pr},
         ))
     return updated
@@ -300,14 +300,14 @@ def record_error(
     step: str,
     error: str,
     anomaly_category: Optional[str] = None,
-    actor: str = ACTOR_USER,
+    actor: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """A step that crashed. Only marks an existing open record; never creates one."""
     latest = repo.find_latest(trace_id, failing_component, anomaly_category)
     if not latest or latest["status"] in SHIPPED or latest["status"] == "dismissed":
         return None
     return repo.transition(
-        latest["id"], "error", event=f"{step}_error", actor=actor, detail=_short(error),
+        latest["id"], "error", event=f"{step}_error", actor=actor or current_actor(), detail=_short(error),
     )
 
 
@@ -317,7 +317,7 @@ def dismiss(
     failing_component: str,
     anomaly_category: Optional[str] = None,
     reason: Optional[str] = None,
-    actor: str = ACTOR_USER,
+    actor: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Dismisses the fix's latest record. Returns None when there is no record.
@@ -327,7 +327,7 @@ def dismiss(
     if not latest:
         return None
     return repo.transition(
-        latest["id"], "dismissed", event="dismissed", actor=actor,
+        latest["id"], "dismissed", event="dismissed", actor=actor or current_actor(),
         detail=_short(reason), fields={"dismiss_reason": _short(reason)},
     )
 
@@ -336,7 +336,7 @@ def dismiss(
 
 @_safe
 def record_agent_proposal(
-    run: Dict[str, Any], actor: str = ACTOR_USER, source: str = "scan"
+    run: Dict[str, Any], actor: Optional[str] = None, source: str = "scan"
 ) -> Optional[Dict[str, Any]]:
     """A new Route A run (agent_fix_repository record) with its candidate instruction sets."""
     candidates = max(0, len(run.get("variants") or []) - 1)
@@ -353,7 +353,7 @@ def record_agent_proposal(
     return _propose(
         trace_id=run["trace_id"], failing_component=run["failing_component"],
         anomaly_category=run.get("anomaly_category"), route="agent", source=_source(source),
-        actor=actor, fields=fields,
+        actor=actor or current_actor(), fields=fields,
     )
 
 
@@ -368,7 +368,7 @@ def record_agent_evaluation(history_id: Optional[str], evaluation: Dict[str, Any
     summary = agent_evaluation_summary(evaluation)
     status = "verification_passed" if summary["passed"] else "verification_failed"
     return _agent_transition(
-        history_id, status, event=status, actor=ACTOR_USER,
+        history_id, status, event=status, actor=current_actor(),
         detail=f"Metric matrix decision: {summary['decision']}", fields={"verification": summary},
     )
 
@@ -376,7 +376,7 @@ def record_agent_evaluation(history_id: Optional[str], evaluation: Dict[str, Any
 @_safe
 def record_agent_error(history_id: Optional[str], error: str) -> Optional[Dict[str, Any]]:
     return _agent_transition(
-        history_id, "error", event="evaluation_error", actor=ACTOR_USER, detail=_short(error),
+        history_id, "error", event="evaluation_error", actor=current_actor(), detail=_short(error),
     )
 
 
@@ -385,7 +385,7 @@ def record_agent_applied(history_id: Optional[str], applied: Dict[str, Any]) -> 
     version = {"applied_version": applied.get("applied_version"), "previous_version": applied.get("previous_version")}
     return _agent_transition(
         history_id, "applied", event="applied",
-        actor=ACTOR_SYSTEM if applied.get("auto") else ACTOR_USER,
+        actor=ACTOR_SYSTEM if applied.get("auto") else current_actor(),
         detail=(
             f"Uploaded candidate {applied.get('variant_id')} as agent version {applied.get('applied_version')}"
             + (" automatically" if applied.get("auto") else "")
@@ -397,7 +397,7 @@ def record_agent_applied(history_id: Optional[str], applied: Dict[str, Any]) -> 
 @_safe
 def record_agent_rolled_back(history_id: Optional[str], rolled_back: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return _agent_transition(
-        history_id, "rolled_back", event="rolled_back", actor=ACTOR_USER,
+        history_id, "rolled_back", event="rolled_back", actor=current_actor(),
         detail=f"Restored agent version {rolled_back.get('to_version')}",
     )
 
@@ -410,7 +410,7 @@ def _record_from_agent_run(entry: Dict[str, Any], run: Dict[str, Any], migrated_
     created = run.get("created_at") or entry.get("timestamp") or migrated_at
     status = "proposed"
     events = [make_event(
-        "proposed", "proposed", ACTOR_USER,
+        "proposed", "proposed", LOCAL_ACTOR,
         f"{candidates} candidate instruction set(s) for {run.get('agent_name')}", at=created,
     )]
     verification = None
@@ -421,7 +421,7 @@ def _record_from_agent_run(entry: Dict[str, Any], run: Dict[str, Any], migrated_
         verification = agent_evaluation_summary(evaluation)
         status = "verification_passed" if verification["passed"] else "verification_failed"
         events.append(make_event(
-            status, status, ACTOR_USER, f"Metric matrix decision: {verification['decision']}",
+            status, status, LOCAL_ACTOR, f"Metric matrix decision: {verification['decision']}",
             at=verification["at"],
         ))
     applied = run.get("applied")
@@ -429,7 +429,7 @@ def _record_from_agent_run(entry: Dict[str, Any], run: Dict[str, Any], migrated_
         status = "applied"
         agent_version = {"applied_version": applied.get("applied_version"), "previous_version": applied.get("previous_version")}
         events.append(make_event(
-            "applied", "applied", ACTOR_SYSTEM if applied.get("auto") else ACTOR_USER,
+            "applied", "applied", ACTOR_SYSTEM if applied.get("auto") else LOCAL_ACTOR,
             f"Uploaded candidate {applied.get('variant_id')} as agent version {applied.get('applied_version')}",
             at=applied.get("applied_at") or created,
         ))
@@ -437,12 +437,12 @@ def _record_from_agent_run(entry: Dict[str, Any], run: Dict[str, Any], migrated_
     if rolled_back:
         status = "rolled_back"
         events.append(make_event(
-            "rolled_back", "rolled_back", ACTOR_USER,
+            "rolled_back", "rolled_back", LOCAL_ACTOR,
             f"Restored agent version {rolled_back.get('to_version')}", at=rolled_back.get("at") or created,
         ))
     if run.get("status") == "failed":
         status = "error"
-        events.append(make_event("evaluation_error", "error", ACTOR_USER, "The evaluation did not finish.", at=created))
+        events.append(make_event("evaluation_error", "error", LOCAL_ACTOR, "The evaluation did not finish.", at=created))
     events.append(make_event(
         "migrated", status, ACTOR_SYSTEM,
         "Rebuilt from the Route A run record when Auto-Fix history moved to one record per fix.",

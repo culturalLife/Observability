@@ -22,11 +22,13 @@ import {
   TestTube,
   XCircle,
 } from "lucide-react";
-import type {
-  ApiRemediationCard,
-  ApiReplaySummary,
-  ApiVerificationGate,
-  ApiVerifyFixResponse,
+import {
+  MISTRAL_BUSY_MESSAGE,
+  type ApiRemediationCard,
+  type ApiReplaySummary,
+  type ApiRoutingInfo,
+  type ApiVerificationGate,
+  type ApiVerifyFixResponse,
 } from "@/api/client";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -154,6 +156,67 @@ function ReplayStrip({ replay }: { replay: ApiReplaySummary }) {
         <span className="font-semibold text-info">Replay: </span>
         {parts.join(" · ")}
       </span>
+    </div>
+  );
+}
+
+function RoutingStrip({ routing }: { routing: ApiRoutingInfo }) {
+  const attempts = routing.attempts ?? [];
+  const classBadge =
+    routing.defect_class === "simple"
+      ? "bg-success/15 text-success border-success/40"
+      : routing.defect_class === "complex"
+        ? "bg-warning/15 text-warning border-warning/40"
+        : "bg-muted text-muted-foreground border-border";
+  return (
+    <div className="p-2.5 rounded-lg bg-background/70 border border-border/70 space-y-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-foreground">Model routing</span>
+        <span className="font-mono text-[11px] text-muted-foreground">mode: {routing.mode}</span>
+        {routing.defect_class && (
+          <span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${classBadge}`}>
+            {routing.defect_class}
+          </span>
+        )}
+        {routing.used_fallback && (
+          <span className="text-[11px] text-muted-foreground">(fallback)</span>
+        )}
+        {routing.reason && (
+          <span className="min-w-0 break-words text-muted-foreground">{routing.reason}</span>
+        )}
+      </div>
+      {attempts.length > 0 && (
+        <div className="overflow-x-auto rounded border border-border/60">
+          <table className="w-full text-[11px]">
+            <thead className="bg-muted/40 text-muted-foreground">
+              <tr>
+                <th className="text-left font-semibold p-1.5">Role</th>
+                <th className="text-left font-semibold p-1.5">Try</th>
+                <th className="text-left font-semibold p-1.5">Model</th>
+                <th className="text-left font-semibold p-1.5">Thinking</th>
+                <th className="text-right font-semibold p-1.5">Time</th>
+                <th className="text-right font-semibold p-1.5">Tokens</th>
+              </tr>
+            </thead>
+            <tbody>
+              {attempts.map((a, idx) => (
+                <tr key={`${a.role}-${a.attempt}-${idx}`} className="border-t border-border/50">
+                  <td className="p-1.5">{a.role === "test_author" ? "test author" : a.role}</td>
+                  <td className="p-1.5 tnum">{a.attempt}</td>
+                  <td className="p-1.5 font-mono">{a.model}</td>
+                  <td className="p-1.5 font-mono text-muted-foreground">{a.thinking ?? "default"}</td>
+                  <td className="p-1.5 text-right tnum text-muted-foreground">
+                    {a.duration_s != null ? `${a.duration_s.toFixed(1)}s` : "—"}
+                  </td>
+                  <td className="p-1.5 text-right tnum text-muted-foreground">
+                    {a.tokens?.total_tokens != null ? a.tokens.total_tokens.toLocaleString() : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -392,6 +455,8 @@ export function VerificationPanel({
             <ReplayStrip replay={verification.replay_summary} />
           )}
 
+          {verification.routing && <RoutingStrip routing={verification.routing} />}
+
           {verification.summary_text && !verification.error && (
             <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-1">
               <div className="flex items-center gap-1.5 font-semibold text-primary">
@@ -510,8 +575,21 @@ export function VerificationPanel({
       )}
 
       {verifyError && (
-        <div className="p-2 rounded bg-destructive/15 border border-destructive/50 text-destructive">
-          {verifyError}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-destructive/15 border border-destructive/50 text-destructive"
+        >
+          <span>{verifyError}</span>
+          {verifyError.toLowerCase().includes(MISTRAL_BUSY_MESSAGE.slice(0, 15).toLowerCase()) && (
+            <button
+              type="button"
+              onClick={onVerify}
+              disabled={verifying}
+              className="rounded border border-destructive/50 bg-card px-2 py-1 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50 cursor-pointer"
+            >
+              Try again
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -46,7 +46,8 @@ def calibrate_test_file(
 
     Returns {"status": "reproduced" | "not_reproduced" | "invalid", "calibrated": bool,
     "repro_ids", "context_ids", "discarded": [{nodeid, role, reason}], "details": [...],
-    "output", "spy_error"}.
+    "output", "spy_error"}. "harness_blocked" is True when a sound reproduction test was
+    rejected only because the call counter could not be installed: rewriting it cannot help.
     """
     kwargs = dict(timeout_s=timeout_s, target_module=target_module, target_function=target_function)
     run1 = run_pytest(sandbox_dir, [test_file], env, **kwargs)
@@ -72,11 +73,23 @@ def calibrate_test_file(
     discarded: List[Dict[str, str]] = []
     repro_candidates: List[str] = []
     context_candidates: List[str] = []
+    # Without the call counter, "never called the target" is unknown, not a fault of the test.
+    uncounted = "" if run1.get("spy_installed") else (
+        f"Auto-Fix could not check that this test calls `{expected.get('function')}`: its call counter could not "
+        f"import `{target_module}` ({run1.get('spy_error') or 'unknown error'}). This is not a fault in the test."
+    )
+    blocked = 0
 
     for nid, t in tests.items():
         markers = set(t.get("markers") or [])
         if REPRO_MARKER in markers:
             ok, reason = match_failure(t, expected)
+            if not ok and uncounted:
+                # Judge the test on its other merits; only a sound test is blocked by the counter.
+                sound, reason = match_failure({**t, "target_calls": 1}, expected)
+                if sound:
+                    reason = uncounted
+                    blocked += 1
             details.append({"nodeid": nid, "role": "repro", "before": failure_line(t), "valid": ok, "reason": reason})
             if ok:
                 repro_candidates.append(nid)
@@ -89,7 +102,7 @@ def calibrate_test_file(
             details.append({"nodeid": nid, "role": role, "before": failure_line(t), "valid": False, "reason": reason})
             discarded.append({"nodeid": nid, "role": role, "reason": reason})
         elif not t.get("target_calls"):
-            reason = f"Context test never calls `{expected.get('function')}`."
+            reason = uncounted or f"Context test never calls `{expected.get('function')}`."
             details.append({"nodeid": nid, "role": role, "before": "passed", "valid": False, "reason": reason})
             discarded.append({"nodeid": nid, "role": role, "reason": reason})
         else:
@@ -123,6 +136,7 @@ def calibrate_test_file(
         **base,
         "status": status,
         "calibrated": bool(repro_ids),
+        "harness_blocked": bool(blocked and not repro_ids),
         "repro_ids": repro_ids,
         "context_ids": context_ids,
         "discarded": discarded,

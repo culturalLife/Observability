@@ -28,17 +28,23 @@ SUPPORT_DIR = "_autofix_support"
 PLUGIN_MODULE = "autofix_pytest_plugin"
 RESULTS_FILE = "_autofix_results.json"
 JUNIT_FILE = "_autofix_junit_report.xml"
-_PLUGIN_SOURCE = Path(__file__).parent / "_autofix_plugin.py"
+# File name in the sandbox -> source file
+_SUPPORT_FILES = {
+    f"{PLUGIN_MODULE}.py": Path(__file__).parent / "_autofix_plugin.py",
+    "autofix_import.py": Path(__file__).parent / "_autofix_import.py",
+}
 
 
 def install_plugin(sandbox_dir: Path) -> Path:
-    """Copies the Auto-Fix pytest plugin into the sandbox (idempotent). Returns its folder."""
+    """Copies the Auto-Fix pytest plugin and its import helper into the sandbox (idempotent).
+    Returns their folder."""
     support = sandbox_dir / SUPPORT_DIR
     support.mkdir(parents=True, exist_ok=True)
-    target = support / f"{PLUGIN_MODULE}.py"
-    source = _PLUGIN_SOURCE.read_text(encoding="utf-8")
-    if not target.exists() or target.read_text(encoding="utf-8") != source:
-        target.write_text(source, encoding="utf-8")
+    for name, source_path in _SUPPORT_FILES.items():
+        target = support / name
+        source = source_path.read_text(encoding="utf-8")
+        if not target.exists() or target.read_text(encoding="utf-8") != source:
+            target.write_text(source, encoding="utf-8")
     return support
 
 

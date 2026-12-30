@@ -3,8 +3,9 @@ import { MessageSquare, Sparkles } from "lucide-react";
 
 import type { Annotation, AnnotationRating, SaveAnnotationRequest } from "@/api/client";
 import { useAnnotations, useDeleteAnnotation, useSaveAnnotation } from "@/api/queries";
-import { NoteActions, RatingButtons, ReviewMeta } from "@/components/annotations/ReviewControls";
-import { cardSubId, errorText, noteCls, wantsNote } from "@/lib/annotations";
+import { NoteActions, OtherReviews, RatingButtons, ReviewMeta } from "@/components/annotations/ReviewControls";
+import { useAuth } from "@/context/auth-context";
+import { cardSubId, errorText, noteCls, reviewsOf, wantsNote } from "@/lib/annotations";
 
 type CardContext = Omit<
   NonNullable<SaveAnnotationRequest["card"]>,
@@ -27,7 +28,7 @@ interface FixReviewProps {
   reproposing?: boolean | undefined;
 }
 
-/** A reviewer's rating and note on a fix. The note goes to the fix agents on the next proposal. */
+/** The user's rating and note on a fix, and those of other reviewers. The note goes to the fix agents on the next proposal. */
 export function FixReview({
   traceId,
   component,
@@ -37,18 +38,17 @@ export function FixReview({
   onRepropose,
   reproposing,
 }: FixReviewProps) {
+  const { user, can } = useAuth();
   const { data: annotations } = useAnnotations();
   const save = useSaveAnnotation();
   const remove = useDeleteAnnotation();
   const subId = cardSubId(component, category);
 
-  const annotation = useMemo(
-    () =>
-      annotations?.find(
-        (a) => a.target_type === "fix_card" && a.target_id === traceId && a.sub_id === subId,
-      ),
-    [annotations, traceId, subId],
+  const reviews = useMemo(
+    () => reviewsOf(annotations, { type: "fix_card", id: traceId, subId }, user?.email),
+    [annotations, traceId, subId, user?.email],
   );
+  const annotation = reviews.mine;
 
   const [editing, setEditing] = useState(false);
   const [comment, setComment] = useState("");
@@ -83,6 +83,18 @@ export function FixReview({
 
   const hasNote = Boolean(annotation?.comment) || wantsNote(annotation?.rating);
   const error = errorText(save.error) || errorText(remove.error);
+  const others = (
+    <OtherReviews
+      reviews={reviews.others}
+      onRemove={user?.role.is_admin ? (id) => remove.mutate(id) : undefined}
+      removing={remove.isPending}
+    />
+  );
+
+  if (!can("annotations:write")) {
+    const all = annotation ? [annotation, ...reviews.others] : reviews.others;
+    return <OtherReviews reviews={all} removing={false} />;
+  }
 
   return (
     <div className="space-y-2 rounded-lg border border-border/60 bg-card/50 p-3 text-xs text-foreground">
@@ -160,6 +172,8 @@ export function FixReview({
           <span className="text-muted-foreground">Replaces the current proposal on this card.</span>
         </div>
       )}
+
+      {others}
 
       {error && <p className="text-destructive">{error}</p>}
     </div>

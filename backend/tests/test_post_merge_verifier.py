@@ -4,9 +4,14 @@ Unit tests for post-merge production verification (Improvement 7).
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
+import app.core.config as config
+import app.integrations.mistral.observability as obs
 from app.main import app
 from app.repositories import autofix_history_repository as repo
 from app.services.autofix import post_merge_verifier as pmv
@@ -47,74 +52,158 @@ def _make_pr_open_record(component: str = "assess_claim", pr_number: int = 42, r
     return rec
 
 
-def test_unmerged_pr_stays_pr_open(monkeypatch):
+NOW = datetime.now(timezone.utc)
+MERGED = NOW - timedelta(hours=10)
+
+
+def _span(trace_id: str, hours_after_merge: float = 5, *, name: str = "step assess_claim", status: str = "Ok",
+          exc_type: str = "", message: str = "", error_type: str = "") -> dict:
+    """A span with the field names the Mistral SDK returns (GetSpan)."""
+    return {
+        "trace_id": trace_id, "span_id": f"s-{trace_id}", "span_name": name, "tool_name": "", "agent_name": "",
+        "start_time": MERGED + timedelta(hours=hours_after_merge), "status_code": status,
+        "status_message": message, "error_type": error_type,
+        "span_attributes": {"exception.type": exc_type} if exc_type else {},
+    }
+
+
+@pytest.fixture
+def prod(monkeypatch):
+    """Fakes GitHub, the stored run and the Mistral client; returns a setter and the span searches made."""
+    calls: list[dict] = []
+
+    def setup(spans=(), kind="crash", exc_type="JSONDecodeError", merged_at=MERGED, exc_message=None, pages=None):
+        monkeypatch.setattr(config, "AUTOFIX_PROD_WAIT_MINUTES", 60)
+        monkeypatch.setattr(pmv, "get_pr_merge_info", lambda *a: {
+            "merged": merged_at is not None, "state": "closed" if merged_at else "open",
+            "merged_at": merged_at.isoformat().replace("+00:00", "Z") if merged_at else None})
+        monkeypatch.setattr(runs_module, "load_run", lambda _id: {"result": {"calibration": {"expected": {
+            "kind": kind, "exc_type": exc_type, "exc_message": exc_message}}}})
+        remaining = list(pages or [list(spans)])
+
+        def search_spans(**kwargs):
+            calls.append(kwargs)
+            page = remaining.pop(0)
+            return SimpleNamespace(spans=SimpleNamespace(results=page, cursor=f"c{len(calls)}" if remaining else None))
+
+        client = SimpleNamespace(beta=SimpleNamespace(observability=SimpleNamespace(
+            spans=SimpleNamespace(search_spans=search_spans))))
+        monkeypatch.setattr(obs, "get_mistral_client", lambda: client)
+        return calls
+
+    return setup
+
+
+def _check(**kwargs):
     rec = _make_pr_open_record()
-    monkeypatch.setattr(pmv, "get_pr_merge_info", lambda target_repo, pr_num: {"merged": False, "state": "open"})
-    out = pmv.verify_record(rec, min_traces=3)
+    out = pmv.verify_record(rec, **kwargs)
+    return out, repo.get_record(rec["id"])
+
+
+def test_unmerged_pr_stays_pr_open(prod):
+    calls = prod(merged_at=None)
+    out, saved = _check()
     assert out["outcome"] == "pending_merge"
-    saved = repo.get_record(rec["id"])
     assert saved["status"] == "pr_open"
     assert saved["prod_verification"]["pr_merged"] is False
+    assert calls == []
 
 
-def test_waiting_for_traces_stays_pr_open(monkeypatch):
-    rec = _make_pr_open_record()
-    monkeypatch.setattr(pmv, "get_pr_merge_info", lambda *a: {"merged": True, "merged_at": "2026-12-27T10:00:00Z"})
-    monkeypatch.setattr(runs_module, "load_run", lambda _id: {"result": {"calibration": {"expected": {"kind": "crash", "exc_type": "JSONDecodeError"}}}})
-    monkeypatch.setattr(pmv, "_fetch_post_merge_spans", lambda *a: [
-        {"trace_id": "t1", "name": "assess_claim", "start_time": "2026-12-27T11:00:00Z", "status_code": "OK"},
-    ])
-    out = pmv.verify_record(rec, min_traces=3)
+def test_query_uses_span_fields_quotes_and_the_wait(prod):
+    calls = prod([])
+    _check()
+    expr = calls[0]["search_expression"]
+    assert "span_name ILIKE '%assess_claim%'" in expr and "tool_name ILIKE '%assess_claim%'" in expr
+    assert calls[0]["from_"] == MERGED + timedelta(minutes=60)
+
+
+def test_waiting_for_traces_stays_pr_open(prod):
+    prod([_span("t1")])
+    out, saved = _check()
     assert out["outcome"] == "waiting_for_traces"
-    assert repo.get_record(rec["id"])["status"] == "pr_open"
+    assert saved["status"] == "pr_open"
 
 
-def test_verified_in_prod_after_clean_traces(monkeypatch):
-    rec = _make_pr_open_record()
-    monkeypatch.setattr(pmv, "get_pr_merge_info", lambda *a: {"merged": True, "merged_at": "2026-12-27T10:00:00Z"})
-    monkeypatch.setattr(runs_module, "load_run", lambda _id: {"result": {"calibration": {"expected": {"kind": "crash", "exc_type": "JSONDecodeError"}}}})
-    monkeypatch.setattr(pmv, "_fetch_post_merge_spans", lambda *a: [
-        # Pre-merge failure must be ignored.
-        {"trace_id": "old", "name": "assess_claim", "start_time": "2026-12-27T09:00:00Z", "status_code": "ERROR",
-         "attributes": {"exception.type": "JSONDecodeError"}},
-        {"trace_id": "t1", "name": "assess_claim", "start_time": "2026-12-27T11:00:00Z", "status_code": "OK"},
-        {"trace_id": "t2", "name": "assess_claim", "start_time": "2026-12-27T12:00:00Z", "status_code": "OK"},
-        # Different exception type does not match this crash fingerprint.
-        {"trace_id": "t3", "name": "assess_claim", "start_time": "2026-12-27T13:00:00Z", "status_code": "ERROR",
-         "attributes": {"exception.type": "TimeoutError"}},
+def test_verified_in_prod_after_clean_traces(prod):
+    prod([
+        _span("t1"), _span("t2"),
+        # A different exception does not match this crash.
+        _span("t3", status="Error", exc_type="TimeoutError"),
+        # Another component whose name contains this one is not counted.
+        _span("other", name="step reassess_claim", status="Error", exc_type="JSONDecodeError"),
     ])
-    out = pmv.verify_record(rec, min_traces=3)
+    out, saved = _check()
     assert out["outcome"] == "verified_in_prod"
-    saved = repo.get_record(rec["id"])
     assert saved["status"] == "verified_in_prod"
     assert saved["prod_verification"]["traces_checked"] == 3
     assert saved["prod_verification"]["matching_failures"] == 0
 
 
-def test_matching_post_merge_failure_marks_regressed(monkeypatch):
-    rec = _make_pr_open_record()
-    monkeypatch.setattr(pmv, "get_pr_merge_info", lambda *a: {"merged": True, "merged_at": "2026-12-27T10:00:00Z"})
-    monkeypatch.setattr(runs_module, "load_run", lambda _id: {"result": {"calibration": {"expected": {"kind": "crash", "exc_type": "JSONDecodeError"}}}})
-    monkeypatch.setattr(pmv, "_fetch_post_merge_spans", lambda *a: [
-        {"trace_id": "t-bad", "name": "assess_claim", "start_time": "2026-12-27T11:00:00Z", "status_code": "ERROR",
-         "attributes": {"exception.type": "json.decoder.JSONDecodeError"}},
-    ])
-    out = pmv.verify_record(rec, min_traces=3)
+@pytest.mark.parametrize("failure", [
+    {"exc_type": "json.decoder.JSONDecodeError"},
+    {"message": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)", "error_type": "step_failed"},
+    {"message": "Expecting value: line 9 column 2 (char 44)", "error_type": "step_failed"},
+])
+def test_same_crash_marks_regressed(prod, failure):
+    prod([_span("t1"), _span("t2"), _span("t3"), _span("t-bad", status="Error", **failure)],
+         exc_message="Expecting value: line 1 column 1 (char 0)")
+    out, saved = _check()
     assert out["outcome"] == "regressed"
-    saved = repo.get_record(rec["id"])
     assert saved["status"] == "regressed"
     assert saved["prod_verification"]["sample_trace_ids"] == ["t-bad"]
 
 
-def test_check_prod_endpoint(monkeypatch):
+def test_unidentified_failure_is_not_called_verified(prod):
+    prod([_span("t1"), _span("t2"), _span("t3"), _span("t4", status="Error", error_type="step_failed", message="boom")])
+    out, saved = _check()
+    assert out["outcome"] == "cannot_confirm"
+    assert saved["status"] == "pr_open"
+    assert saved["prod_verification"]["sample_trace_ids"] == ["t4"]
+
+
+@pytest.mark.parametrize("kind", ["logic", "latency", ""])
+def test_defects_without_a_known_exception_cannot_be_confirmed(prod, kind):
+    calls = prod([_span("t1"), _span("t2"), _span("t3")], kind=kind, exc_type=None)
+    out, saved = _check()
+    assert out["outcome"] == "cannot_confirm"
+    assert saved["status"] == "pr_open"
+    assert calls == []
+
+
+def test_traces_inside_the_wait_do_not_count(prod):
+    # Old code still running 30 minutes after the merge: neither a regression nor evidence of a fix.
+    spans = [_span("old", 0.5, status="Error", exc_type="JSONDecodeError"), _span("t1"), _span("t2"), _span("t3")]
+    prod(spans)
+    out, _ = _check()
+    assert out["outcome"] == "verified_in_prod"
+    assert out["prod_verification"]["traces_checked"] == 3
+
+    prod(spans)
+    out, _ = _check(wait_minutes=0)
+    assert out["outcome"] == "regressed"
+
+
+def test_check_during_the_wait_reports_waiting_for_deploy(prod):
+    calls = prod([_span("t1")], merged_at=NOW - timedelta(minutes=10))
+    out, saved = _check()
+    assert out["outcome"] == "waiting_for_deploy"
+    assert saved["status"] == "pr_open"
+    assert calls == []
+
+
+def test_failure_on_a_later_page_is_found(prod):
+    calls = prod(pages=[[_span("t1"), _span("t2"), _span("t3")], [_span("t-bad", status="Error", exc_type="JSONDecodeError")]])
+    out, _ = _check()
+    assert out["outcome"] == "regressed"
+    assert len(calls) == 2 and calls[1]["cursor"] == "c1"
+
+
+def test_check_prod_endpoint(prod):
+    prod([_span("t1", 0.5), _span("t2")])
     rec = _make_pr_open_record()
-    monkeypatch.setattr(pmv, "get_pr_merge_info", lambda *a: {"merged": True, "merged_at": "2026-12-27T10:00:00Z"})
-    monkeypatch.setattr(runs_module, "load_run", lambda _id: {"result": {"calibration": {"expected": {"kind": "logic"}}}})
-    monkeypatch.setattr(pmv, "_fetch_post_merge_spans", lambda *a: [
-        {"trace_id": "t1", "name": "assess_claim", "start_time": "2026-12-27T11:00:00Z", "status_code": "OK"},
-        {"trace_id": "t2", "name": "assess_claim", "start_time": "2026-12-27T12:00:00Z", "status_code": "OK"},
-    ])
-    res = TestClient(app).post("/api/autofix/history/check-prod", json={"record_id": rec["id"], "min_traces": 2})
+    res = TestClient(app).post("/api/autofix/history/check-prod",
+                               json={"record_id": rec["id"], "min_traces": 2, "wait_minutes": 15})
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["checked"] == 1 and body["verified_in_prod"] == 1 and body["regressed"] == 0
+    assert body["results"][0]["prod_verification"]["wait_minutes"] == 15

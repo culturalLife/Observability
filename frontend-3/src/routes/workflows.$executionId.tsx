@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, AlertTriangle, Copy, Check, ChevronDown, ChevronRight, Sparkles, Play, Loader2, Award } from "lucide-react";
 import { useState } from "react";
+import { Can } from "@/context/auth-context";
 import { PageHeader } from "@/components/layout/AppShell";
 import { PanelCard, StatusPill, fmtMs, popVar, RelTime, JsonInspector } from "@/components/shared/primitives";
 import { AgentFlowGraph } from "@/components/workflows/AgentFlowGraph";
@@ -204,23 +205,25 @@ function WorkflowEvaluatorCard({ executionId }: { executionId: string }) {
         </div>
 
         {/* Run Button */}
-        <button
-          onClick={handleEvaluate}
-          disabled={!activeJudgeId || evalMutation.isPending}
-          className="w-full flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 tnum text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 active:scale-[0.99] disabled:opacity-50 transition-all"
-        >
-          {evalMutation.isPending ? (
-            <>
-              <Loader2 className="size-3.5 animate-spin" />
-              <span>Running LLM evaluation…</span>
-            </>
-          ) : (
-            <>
-              <Play className="size-3.5 fill-current" />
-              <span>Run judge evaluation</span>
-            </>
-          )}
-        </button>
+        <Can permission="evaluations:run">
+          <button
+            onClick={handleEvaluate}
+            disabled={!activeJudgeId || evalMutation.isPending}
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 tnum text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 active:scale-[0.99] disabled:opacity-50 transition-all"
+          >
+            {evalMutation.isPending ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>Running LLM evaluation…</span>
+              </>
+            ) : (
+              <>
+                <Play className="size-3.5 fill-current" />
+                <span>Run judge evaluation</span>
+              </>
+            )}
+          </button>
+        </Can>
 
         {/* Error message */}
         {evalMutation.isError && (

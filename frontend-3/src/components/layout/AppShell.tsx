@@ -14,6 +14,7 @@ import {
   ScrollText,
   Search,
   Sparkles,
+  Users,
   Wand2,
   Waypoints,
   X,
@@ -21,6 +22,8 @@ import {
   Moon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { UserMenu } from "@/components/auth/UserMenu";
+import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { RelTime, btnGhost, btnPrimary, inputCls } from "@/components/shared/primitives";
 import { RANGE_HOURS, RANGE_LABEL, useFilters, type TimeRange } from "@/context/filter-context";
@@ -58,6 +61,11 @@ const NAV = [
     items: [
       { to: "/logs", label: "Logs", icon: ScrollText },
     ],
+  },
+  {
+    group: "Admin",
+    adminOnly: true,
+    items: [{ to: "/users", label: "Users and roles", icon: Users }],
   },
 ] as const;
 
@@ -314,6 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user } = useAuth();
   const { filters, setFilters } = useFilters();
   const { data: filterOptions } = useFilterOptions();
   const health = useHealth();
@@ -382,7 +391,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 space-y-5 overflow-y-auto px-2 py-4">
-          {NAV.map((section) => (
+          {NAV.filter((s) => !("adminOnly" in s) || user?.role.is_admin).map((section) => (
             <div key={section.group}>
               {!collapsed && (
                 <div className="mb-1.5 flex items-center justify-between px-2 text-[11px] font-medium text-subtle">
@@ -555,6 +564,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
+            <UserMenu />
           </div>
           <FetchBar />
         </header>

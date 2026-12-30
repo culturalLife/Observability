@@ -24,6 +24,8 @@ from .proc import python_command, run_process
 
 log = logging.getLogger("mistral_obs.verification.static_checks")
 
+_IMPORT_SCRIPT = Path(__file__).parent / "_autofix_import.py"
+
 # New findings with these codes fail the gate: the code would crash at runtime.
 BLOCKING_LINT_CODES = {"F821", "F822", "F823", "F811", "F632", "F701", "F702", "F704", "F706", "F707"}
 
@@ -38,8 +40,7 @@ def import_check(sandbox_dir: Path, module_path: str, env: Dict[str, str]) -> Di
     if not module_path:
         return {"passed": True, "skipped": True, "output": "No module path known."}
     python = python_command(sandbox_dir, env)
-    code = f"import importlib; importlib.import_module({module_path!r})"
-    res = run_process([*python, "-c", code], cwd=sandbox_dir, env=env, timeout_s=90)
+    res = run_process([*python, str(_IMPORT_SCRIPT), module_path], cwd=sandbox_dir, env=env, timeout_s=90)
     return {"passed": res.returncode == 0, "output": res.output.strip()[-2000:]}
 
 

@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 const isCloudAgentId = (value: unknown): boolean =>
   typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -76,6 +76,7 @@ import {
   type ApiProposeFixResponse,
   type ApiVerifyFixResponse,
   type ApiVerifyFixRequest,
+  type FixTarget,
   type ApiVerificationGate,
   type ApiReplaySummary,
   type ApiApplyFixResponse,
@@ -86,11 +87,15 @@ import {
   type ApiJudge,
   type ApiTokenDetector,
 } from "@/api/client";
+import { ExtraTargets } from "@/components/autofix/ExtraTargets";
+import { Can, useCan } from "@/context/auth-context";
 import { FixStatusPill } from "@/components/autofix/FixStatusPill";
+import { PrCiStatus } from "@/components/autofix/PrCiStatus";
 import { latestFixFor } from "@/lib/fix-history";
 import { VerificationPanel } from "@/components/autofix/VerificationPanel";
 import { MasterCardFileGroup } from "@/components/autofix/MasterCardFileGroup";
 import { AgentInstructionEvalCard } from "@/components/autofix/AgentInstructionEvalCard";
+import { ReadOnlyNote } from "@/components/auth/ReadOnlyNote";
 import { FixReview } from "@/components/annotations/FixReview";
 import { VerdictReview } from "@/components/annotations/VerdictReview";
 import { isAnnotatableVerdict } from "@/lib/annotations";
@@ -200,6 +205,8 @@ function toDisplayText(val: any, fallback = ""): string {
 }
 
 function AutoFixPage() {
+  const canScan = useCan("evaluations:run");
+  const canRunFix = useCan("autofix:run");
   // ── URL search params (injected by Token Efficiency bridge) ──
   const { trace_id: inboundTraceId, source: inboundSource } = Route.useSearch();
 
@@ -288,18 +295,23 @@ function AutoFixPage() {
   // Scan options stay folded: the defaults are enough to start.
   const [showScanOptions, setShowScanOptions] = useState(false);
 
-  // Sync initial selections once data arrives
+  const judgesInitializedRef = useRef(false);
+  const detectorsInitializedRef = useRef(false);
+
+  // Seed initial selections once when data arrives so Clear and presets can leave a list empty
   useEffect(() => {
-    if (allJudges.length > 0 && selectedJudgeIds.length === 0) {
+    if (!judgesInitializedRef.current && allJudges.length > 0) {
+      judgesInitializedRef.current = true;
       setSelectedJudgeIds(allJudges.map((j) => j.id));
     }
-  }, [allJudges, selectedJudgeIds.length]);
+  }, [allJudges]);
 
   useEffect(() => {
-    if (allDetectors.length > 0 && selectedDetectorIds.length === 0) {
+    if (!detectorsInitializedRef.current && allDetectors.length > 0) {
+      detectorsInitializedRef.current = true;
       setSelectedDetectorIds(allDetectors.map((d) => d.id));
     }
-  }, [allDetectors, selectedDetectorIds.length]);
+  }, [allDetectors]);
 
   // Queries & Mutations
   const batchEvalMutation = useBatchEvaluation();
@@ -342,6 +354,8 @@ function AutoFixPage() {
         verifyGatesLive?: ApiVerificationGate[];
         verifyReplay?: ApiReplaySummary | undefined;
         verifyAttempt?: number | undefined;
+        /** Functions besides the main target the fixer may edit; cleared by a new proposal */
+        extraTargets?: FixTarget[];
         /** The person reviewed an unverified_patch diff and allows committing it */
         reviewedUnverified?: boolean;
         verification?: ApiVerifyFixResponse | undefined;
@@ -432,6 +446,7 @@ function AutoFixPage() {
 
     if (effectiveTraceId) {
       setTargetTraceId(effectiveTraceId);
+      if (!canScan) return;
       // Auto-kick the batch evaluation for the incoming trace
       // When arriving from Token Efficiency, ONLY evaluate the token detectors package!
       const evalPackages = isTokenMode ? ["token_efficiency"] : undefined;
@@ -589,6 +604,11 @@ function AutoFixPage() {
         },
         source: fixSource,
       };
+      const extraTargets = gitopsCardStates[cardKey]?.extraTargets ?? [];
+      if (extraTargets.length > 0) {
+        payload.allow_multi_target = true;
+        payload.allowed_targets = extraTargets;
+      }
 
       const res = await verifyGitOpsFixStream(payload, (ev: VibeStreamEvent) => {
         setGitopsCardStates((prev) => {
@@ -1317,6 +1337,7 @@ function AutoFixPage() {
   useEffect(() => {
     if (
       isBatchMode &&
+      canRunFix &&
       cards.length > 0 &&
       !hasAutoProposedRef.current &&
       cards.slice(0, bulkBridgeIssues?.length || 0).every((_, i) => !gitopsCardStates[`card_${i}`]?.proposal && !gitopsCardStates[`card_${i}`]?.proposing)
@@ -1494,34 +1515,41 @@ function AutoFixPage() {
                       <ExternalLink className="size-3" /> View
                     </a>
                   )}
+                  <PrCiStatus prNumber={bulkCommitResult.pr_number} />
                 </div>
               ) : bulkBridgeIssues && bulkBridgeIssues.length > 0 && bulkBridgeIssues.every((_: any, i: number) => !!gitopsCardStates[`card_${i}`]?.result) ? (
-                <button
-                  id="bulk-commit-all-btn"
-                  onClick={handleBulkCommitAll}
-                  disabled={bulkCommitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-success hover:bg-success text-primary-foreground px-4 py-2 text-xs font-bold shadow transition-all disabled:opacity-60 cursor-pointer"
-                >
-                  {bulkCommitting ? <><RefreshCw className="size-3.5 animate-spin" /> Committing&hellip;</> : <><GitPullRequest className="size-3.5" /> Commit all &amp; open PR</>}
-                </button>
+                <Can permission="autofix:approve">
+                  <button
+                    id="bulk-commit-all-btn"
+                    onClick={handleBulkCommitAll}
+                    disabled={bulkCommitting}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-success hover:bg-success text-primary-foreground px-4 py-2 text-xs font-bold shadow transition-all disabled:opacity-60 cursor-pointer"
+                  >
+                    {bulkCommitting ? <><RefreshCw className="size-3.5 animate-spin" /> Committing&hellip;</> : <><GitPullRequest className="size-3.5" /> Commit all &amp; open PR</>}
+                  </button>
+                </Can>
               ) : bulkBridgeIssues && bulkBridgeIssues.length > 0 && cards.slice(0, bulkBridgeIssues.length).some((_: any, i: number) => !gitopsCardStates[`card_${i}`]?.proposal && !gitopsCardStates[`card_${i}`]?.proposing) ? (
-                <button
-                  onClick={handleProposeAllBulk}
-                  disabled={cards.slice(0, bulkBridgeIssues.length).some((_: any, i: number) => gitopsCardStates[`card_${i}`]?.proposing)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-4 py-2 text-xs font-bold shadow transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {cards.slice(0, bulkBridgeIssues.length).some((_: any, i: number) => gitopsCardStates[`card_${i}`]?.proposing) ? <><RefreshCw className="size-3.5 animate-spin" /> Proposing&hellip;</> : <><Sparkles className="size-3.5" /> Propose fixes for all</>}
-                </button>
+                <Can permission="autofix:run">
+                  <button
+                    onClick={handleProposeAllBulk}
+                    disabled={cards.slice(0, bulkBridgeIssues.length).some((_: any, i: number) => gitopsCardStates[`card_${i}`]?.proposing)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-4 py-2 text-xs font-bold shadow transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {cards.slice(0, bulkBridgeIssues.length).some((_: any, i: number) => gitopsCardStates[`card_${i}`]?.proposing) ? <><RefreshCw className="size-3.5 animate-spin" /> Proposing&hellip;</> : <><Sparkles className="size-3.5" /> Propose fixes for all</>}
+                  </button>
+                </Can>
               ) : null}
               {cards.length > 1 && !isBatchMode && (
-                <button
-                  id="run-all-vibe-header-btn"
-                  onClick={handleRunAllVibeOneByOne}
-                  disabled={isSequentialVibeRunning}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/20 hover:bg-primary/30 text-primary px-3 py-2 tnum text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
-                >
-                  {isSequentialVibeRunning ? <><RefreshCw className="size-3.5 animate-spin text-primary" /> Fixing {((sequentialVibeIndex ?? 0) + 1)}/{cards.length}&hellip;</> : <><Bot className="size-3.5 text-primary" /> Run all Vibe agents</>}
-                </button>
+                <Can permission="autofix:run">
+                  <button
+                    id="run-all-vibe-header-btn"
+                    onClick={handleRunAllVibeOneByOne}
+                    disabled={isSequentialVibeRunning}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/20 hover:bg-primary/30 text-primary px-3 py-2 tnum text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
+                  >
+                    {isSequentialVibeRunning ? <><RefreshCw className="size-3.5 animate-spin text-primary" /> Fixing {((sequentialVibeIndex ?? 0) + 1)}/{cards.length}&hellip;</> : <><Bot className="size-3.5 text-primary" /> Run all Vibe agents</>}
+                  </button>
+                </Can>
               )}
               <button
                 onClick={() => setShowFleetScanner(true)}
@@ -1583,6 +1611,7 @@ function AutoFixPage() {
                 .
               </p>
               <div className="flex shrink-0 items-center gap-2">
+                <ReadOnlyNote permission="evaluations:run">Your role cannot run a scan.</ReadOnlyNote>
                 <button
                   onClick={() => setShowScanOptions((v) => !v)}
                   aria-expanded={showScanOptions}
@@ -1592,17 +1621,19 @@ function AutoFixPage() {
                   Options
                   <ChevronDown className={cn("size-3.5 transition-transform", showScanOptions && "rotate-180")} />
                 </button>
-                <button onClick={handleRunBatch} disabled={batchEvalMutation.isPending} className={btnPrimary}>
-                  {batchEvalMutation.isPending ? (
-                    <>
-                      <RefreshCw className="size-3.5 animate-spin" /> Scanning…
-                    </>
-                  ) : (
-                    <>
-                      <Play className="size-3.5" /> {batchResult ? "Scan again" : "Run scan"}
-                    </>
-                  )}
-                </button>
+                <Can permission="evaluations:run">
+                  <button onClick={handleRunBatch} disabled={batchEvalMutation.isPending} className={btnPrimary}>
+                    {batchEvalMutation.isPending ? (
+                      <>
+                        <RefreshCw className="size-3.5 animate-spin" /> Scanning…
+                      </>
+                    ) : (
+                      <>
+                        <Play className="size-3.5" /> {batchResult ? "Scan again" : "Run scan"}
+                      </>
+                    )}
+                  </button>
+                </Can>
               </div>
             </div>
 
@@ -1722,8 +1753,8 @@ function AutoFixPage() {
                 ) : (
                   <>No repository is connected, so fixes can be proposed and reviewed but not committed.</>
                 )}{" "}
-                One exception: a fix that targets a Mistral agent's configuration, not a file, is applied as soon as
-                you click “Propose”.
+                A fix for the instructions of a Mistral agent is a recommendation only. The app does not change the
+                agent.
                 {fixAgentStatus?.agent_name && (
                   <>
                     {" "}
@@ -2027,20 +2058,22 @@ function AutoFixPage() {
                           </div>
                           {/* Group Vibe CTA — only show once proposals exist */}
                           {allHaveProposals && !groupDone && (
-                            <button
-                              type="button"
-                              disabled={groupVerifying}
-                              onClick={() => handleVerifyFileGroup(grpKey)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/20 hover:bg-primary/30 text-primary px-3 py-1 text-xs tnum font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                            >
-                              {groupVerifying ? (
-                                <><RefreshCw className="size-3 animate-spin" /> Running Vibe for All {grp.cardIndices.length} Errors…</>
-                              ) : anyVerified ? (
-                                <><RefreshCw className="size-3" /> Re-Run Vibe for All {grp.cardIndices.length} Errors</>
-                              ) : (
-                                <><Terminal className="size-3" /> Run Vibe Agent for All {grp.cardIndices.length} Errors in File</>
-                              )}
-                            </button>
+                            <Can permission="autofix:run">
+                              <button
+                                type="button"
+                                disabled={groupVerifying}
+                                onClick={() => handleVerifyFileGroup(grpKey)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/20 hover:bg-primary/30 text-primary px-3 py-1 text-xs tnum font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                {groupVerifying ? (
+                                  <><RefreshCw className="size-3 animate-spin" /> Running Vibe for All {grp.cardIndices.length} Errors…</>
+                                ) : anyVerified ? (
+                                  <><RefreshCw className="size-3" /> Re-Run Vibe for All {grp.cardIndices.length} Errors</>
+                                ) : (
+                                  <><Terminal className="size-3" /> Run Vibe Agent for All {grp.cardIndices.length} Errors in File</>
+                                )}
+                              </button>
+                            </Can>
                           )}
                           {groupDone && (
                             <span className="inline-flex items-center gap-1 text-xs tnum text-success">
@@ -2595,41 +2628,51 @@ function AutoFixPage() {
                       </div>
                       {/* Dismiss (secondary, only when proposal exists and not yet applied) */}
                       {gitopsProposal && !gitopsResult && (
-                        <button
-                          onClick={() => handleDismissProposal(idx)}
-                          disabled={gitopsApplying || gitopsGeneratingPr}
-                          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          <X className="size-3" /> Dismiss
-                        </button>
+                        <Can permission="autofix:run">
+                          <button
+                            onClick={() => handleDismissProposal(idx)}
+                            disabled={gitopsApplying || gitopsGeneratingPr}
+                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            <X className="size-3" /> Dismiss
+                          </button>
+                        </Can>
                       )}
                     </div>
 
                     {/* Primary action button — only one visible at a time */}
                     <div className="px-4 py-3 flex flex-wrap items-center gap-3">
+                      <ReadOnlyNote permission="autofix:run">Your role can read the fixes but cannot make them.</ReadOnlyNote>
+                      {canRunFix && gitopsProposal && (gitopsResult ? !gitopsPrResult : gitopsCardStates[cardKey]?.verification?.patch_ready) && (
+                        <ReadOnlyNote permission="autofix:approve">Only a user with the approve permission can commit this fix and open the pull request.</ReadOnlyNote>
+                      )}
                       {/* Stage 1: No proposal yet */}
                       {!gitopsProposal && (
-                        <button
-                          onClick={() => handleProposeGitOpsFix(card, idx)}
-                          disabled={gitopsProposing}
-                          className="inline-flex items-center gap-2 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-5 py-2.5 font-mono text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          {gitopsProposing ? <><RefreshCw className="size-4 animate-spin" /> Analyzing codebase…</> : <><Sparkles className="size-4" /> Propose code fix</>}
-                        </button>
+                        <Can permission="autofix:run">
+                          <button
+                            onClick={() => handleProposeGitOpsFix(card, idx)}
+                            disabled={gitopsProposing}
+                            className="inline-flex items-center gap-2 rounded-lg bg-primary hover:opacity-90 text-primary-foreground px-5 py-2.5 font-mono text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {gitopsProposing ? <><RefreshCw className="size-4 animate-spin" /> Analyzing codebase…</> : <><Sparkles className="size-4" /> Propose code fix</>}
+                          </button>
+                        </Can>
                       )}
 
                       {/* Stage 2: Proposal ready, run Vibe */}
                       {gitopsProposal && !gitopsResult && (
-                        <button
-                          onClick={() => {
-                            setCardTabs((prev) => ({ ...prev, [cardKey]: "verification" }));
-                            handleVerifyGitOpsFix(card, idx);
-                          }}
-                          disabled={gitopsCardStates[cardKey]?.verifying}
-                          className="inline-flex items-center gap-2 rounded-lg bg-primary hover:bg-primary text-primary-foreground px-5 py-2.5 tnum text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          {gitopsCardStates[cardKey]?.verifying ? <><RefreshCw className="size-3.5 animate-spin" /> Verifying…</> : gitopsCardStates[cardKey]?.verification ? <><RefreshCw className="size-3.5" /> Verify again</> : <><Terminal className="size-3.5" /> Reproduce &amp; fix with tests</>}
-                        </button>
+                        <Can permission="autofix:run">
+                          <button
+                            onClick={() => {
+                              setCardTabs((prev) => ({ ...prev, [cardKey]: "verification" }));
+                              handleVerifyGitOpsFix(card, idx);
+                            }}
+                            disabled={gitopsCardStates[cardKey]?.verifying}
+                            className="inline-flex items-center gap-2 rounded-lg bg-primary hover:bg-primary text-primary-foreground px-5 py-2.5 tnum text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {gitopsCardStates[cardKey]?.verifying ? <><RefreshCw className="size-3.5 animate-spin" /> Verifying…</> : gitopsCardStates[cardKey]?.verification ? <><RefreshCw className="size-3.5" /> Verify again</> : <><Terminal className="size-3.5" /> Reproduce &amp; fix with tests</>}
+                          </button>
+                        </Can>
                       )}
 
                       {/* Unverified patch: a person must review the diff before it can be committed */}
@@ -2651,27 +2694,31 @@ function AutoFixPage() {
 
                       {/* Approve — only after a usable verified run (and review for unverified patches) */}
                       {gitopsProposal && !gitopsResult && gitopsCardStates[cardKey]?.verification?.patch_ready && (
-                        <button
-                          onClick={() => handleApproveAndApplyFix(card, idx)}
-                          disabled={
-                            gitopsApplying || gitopsGeneratingPr ||
-                            (!!gitopsCardStates[cardKey]?.verification?.needs_review && !gitopsCardStates[cardKey]?.reviewedUnverified)
-                          }
-                          className="inline-flex items-center gap-2 rounded-lg bg-success hover:bg-success text-primary-foreground px-5 py-2.5 tnum text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          {gitopsApplying ? <><RefreshCw className="size-3.5 animate-spin" /> Committing…</> : <><ShieldCheck className="size-3.5" /> Approve &amp; commit fix + test to dev</>}
-                        </button>
+                        <Can permission="autofix:approve">
+                          <button
+                            onClick={() => handleApproveAndApplyFix(card, idx)}
+                            disabled={
+                              gitopsApplying || gitopsGeneratingPr ||
+                              (!!gitopsCardStates[cardKey]?.verification?.needs_review && !gitopsCardStates[cardKey]?.reviewedUnverified)
+                            }
+                            className="inline-flex items-center gap-2 rounded-lg bg-success hover:bg-success text-primary-foreground px-5 py-2.5 tnum text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {gitopsApplying ? <><RefreshCw className="size-3.5 animate-spin" /> Committing…</> : <><ShieldCheck className="size-3.5" /> Approve &amp; commit fix + test to dev</>}
+                          </button>
+                        </Can>
                       )}
 
                       {/* Stage 4: Applied, generate PR */}
                       {gitopsResult && !gitopsPrResult && (
-                        <button
-                          onClick={() => handleGeneratePr(card, idx)}
-                          disabled={gitopsGeneratingPr}
-                          className="inline-flex items-center gap-2 rounded-lg bg-info hover:bg-info text-primary-foreground px-5 py-2.5 tnum text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          {gitopsGeneratingPr ? <><RefreshCw className="size-3.5 animate-spin" /> Generating PR…</> : <><GitPullRequest className="size-3.5" /> Open pull request (dev → main)</>}
-                        </button>
+                        <Can permission="autofix:approve">
+                          <button
+                            onClick={() => handleGeneratePr(card, idx)}
+                            disabled={gitopsGeneratingPr}
+                            className="inline-flex items-center gap-2 rounded-lg bg-info hover:bg-info text-primary-foreground px-5 py-2.5 tnum text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {gitopsGeneratingPr ? <><RefreshCw className="size-3.5 animate-spin" /> Generating PR…</> : <><GitPullRequest className="size-3.5" /> Open pull request (dev → main)</>}
+                          </button>
+                        </Can>
                       )}
 
                       {/* Stage 5: PR open */}
@@ -2684,6 +2731,22 @@ function AutoFixPage() {
                         >
                           <ExternalLink className="size-3.5" /> View PR on GitHub
                         </a>
+                      )}
+                      {gitopsPrResult?.pr_url && <PrCiStatus prNumber={gitopsPrResult.pr_number} />}
+
+                      {/* Stage 2 option: widen what the fixer may edit */}
+                      {gitopsProposal && !gitopsResult && (
+                        <Can permission="autofix:run"><ExtraTargets
+                          proposal={gitopsProposal}
+                          value={gitopsCardStates[cardKey]?.extraTargets ?? []}
+                          onChange={(next) =>
+                            setGitopsCardStates((prev) => ({
+                              ...prev,
+                              [cardKey]: { ...prev[cardKey], extraTargets: next },
+                            }))
+                          }
+                          disabled={gitopsCardStates[cardKey]?.verifying}
+                        /></Can>
                       )}
                     </div>
                   </div>
@@ -2716,7 +2779,7 @@ function AutoFixPage() {
                       history_id: gitopsProposal?.history_id || undefined,
                     }}
                     hasProposal={Boolean(gitopsProposal)}
-                    onRepropose={gitopsResult ? undefined : () => handleProposeGitOpsFix(card, idx)}
+                    onRepropose={gitopsResult || !canRunFix ? undefined : () => handleProposeGitOpsFix(card, idx)}
                     reproposing={gitopsProposing}
                   />
                   </div>
@@ -3214,14 +3277,20 @@ function EvaluatorsSelectionModal({
               </div>
               <div className="flex items-center gap-2 tnum text-xs">
                 <button
-                  onClick={selectAllJudges}
+                  onClick={() => {
+                    selectAllJudges();
+                    onApplyPackage("custom");
+                  }}
                   className="text-accent-foreground hover:underline cursor-pointer"
                 >
                   Select all
                 </button>
                 <span className="text-muted-foreground">·</span>
                 <button
-                  onClick={deselectAllJudges}
+                  onClick={() => {
+                    deselectAllJudges();
+                    onApplyPackage("custom");
+                  }}
                   className="text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   Clear
@@ -3294,14 +3363,20 @@ function EvaluatorsSelectionModal({
               </div>
               <div className="flex items-center gap-2 tnum text-xs">
                 <button
-                  onClick={selectAllDetectors}
+                  onClick={() => {
+                    selectAllDetectors();
+                    onApplyPackage("custom");
+                  }}
                   className="text-warning hover:underline cursor-pointer"
                 >
                   Select all
                 </button>
                 <span className="text-muted-foreground">·</span>
                 <button
-                  onClick={deselectAllDetectors}
+                  onClick={() => {
+                    deselectAllDetectors();
+                    onApplyPackage("custom");
+                  }}
                   className="text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   Clear

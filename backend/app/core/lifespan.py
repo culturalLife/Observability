@@ -5,6 +5,7 @@ FastAPI application lifespan — startup and graceful shutdown.
 
 Responsibilities:
   - Configure logging before anything else
+  - Open the sign-in database and create the administrator
   - Warm up the SparkSession in a background thread (avoids blocking the event loop)
   - Gracefully stop Spark on shutdown
 
@@ -35,6 +36,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ── Startup ───────────────────────────────────────────────────────────────
     log.info("Starting Mistral Observability backend …")
 
+    # Not optional: without it nobody can sign in, so an error here stops the startup.
+    from app.auth import bootstrap, database as auth_database
+
+    bootstrap.start()
+
     try:
         # Import here so the import error is caught cleanly during startup
         from app.integrations.spark.session import get_spark
@@ -49,6 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield  # ── Server is running ─────────────────────────────────────────────
 
     # ── Shutdown ──────────────────────────────────────────────────────────────
+    auth_database.close()
     log.info("Shutdown — stopping SparkSession …")
     try:
         from app.integrations.spark.session import stop_spark

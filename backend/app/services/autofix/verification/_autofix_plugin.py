@@ -15,7 +15,6 @@ It provides:
 from __future__ import annotations
 
 import functools
-import importlib
 import inspect
 import json
 import os
@@ -24,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from autofix_import import import_target  # _autofix_import.py, copied next to this file
 
 _ORIGINAL_CONNECT = socket.socket.connect
 _ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -74,7 +74,7 @@ def _install_spy() -> None:
     if not mod_name or not fn_path:
         return
     try:
-        owner: Any = importlib.import_module(mod_name)
+        owner: Any = import_target(mod_name)
         parts = fn_path.split(".")
         for part in parts[:-1]:
             owner = getattr(owner, part)

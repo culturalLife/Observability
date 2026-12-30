@@ -46,6 +46,7 @@ import {
 } from "@/api/client";
 import { useAgentFixCatalog, useProposeAgentFix } from "@/api/queries";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Can, useCan } from "@/context/auth-context";
 import { FixReview } from "@/components/annotations/FixReview";
 
 export interface AgentInstructionEvalCardProps {
@@ -307,6 +308,7 @@ function DecisionBanner({
 }
 
 export function AgentInstructionEvalCard({ card, evalSummary, initialFixId, onRecordChange }: AgentInstructionEvalCardProps) {
+  const canRunFix = useCan("autofix:run");
   const agentId = card.target_agent_id || "";
   const { data: catalog } = useAgentFixCatalog();
   const proposeMutation = useProposeAgentFix();
@@ -522,15 +524,17 @@ export function AgentInstructionEvalCard({ card, evalSummary, initialFixId, onRe
         )}
 
         {!record ? (
-          <button
-            type="button"
-            onClick={handlePropose}
-            disabled={proposeMutation.isPending || !agentId}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground shadow disabled:opacity-50"
-          >
-            {proposeMutation.isPending ? <RefreshCw className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            Generate candidate instructions
-          </button>
+          <Can permission="autofix:run">
+            <button
+              type="button"
+              onClick={handlePropose}
+              disabled={proposeMutation.isPending || !agentId}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground shadow disabled:opacity-50"
+            >
+              {proposeMutation.isPending ? <RefreshCw className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+              Generate candidate instructions
+            </button>
+          </Can>
         ) : (
           <>
             {/* Variants */}
@@ -648,15 +652,17 @@ export function AgentInstructionEvalCard({ card, evalSummary, initialFixId, onRe
                     : "Runs every variant on the failing input (3×), past successful inputs and synthetic variations, then scores each run."}{" "}
                   The winner is recommended with full evidence only if it beats the original by {Math.round((catalog?.auto_apply_margin ?? 0.1) * 100)}% and passes every gate (live API edits are disabled).
                 </p>
-                <button
-                  type="button"
-                  onClick={handleRun}
-                  disabled={running}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground shadow disabled:opacity-50"
-                >
-                  {running ? <RefreshCw className="size-3.5 animate-spin" /> : <FlaskConical className="size-3.5" />}
-                  {running ? "Evaluating…" : evaluation ? "Re-run evaluation" : "Run evaluation"}
-                </button>
+                <Can permission="autofix:run">
+                  <button
+                    type="button"
+                    onClick={handleRun}
+                    disabled={running}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground shadow disabled:opacity-50"
+                  >
+                    {running ? <RefreshCw className="size-3.5 animate-spin" /> : <FlaskConical className="size-3.5" />}
+                    {running ? "Evaluating…" : evaluation ? "Re-run evaluation" : "Run evaluation"}
+                  </button>
+                </Can>
                 {running && progress && (
                   <div className="space-y-1">
                     <div className="h-1.5 overflow-hidden rounded bg-muted">
@@ -842,7 +848,7 @@ export function AgentInstructionEvalCard({ card, evalSummary, initialFixId, onRe
             target: agentId ? `agent:${agentId}` : undefined,
           }}
           hasProposal={Boolean(record)}
-          onRepropose={record && record.status !== "applied" && !busy ? handlePropose : undefined}
+          onRepropose={record && record.status !== "applied" && !busy && canRunFix ? handlePropose : undefined}
           reproposing={proposeMutation.isPending}
         />
       </div>

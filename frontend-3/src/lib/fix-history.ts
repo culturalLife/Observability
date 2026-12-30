@@ -1,4 +1,4 @@
-import type { FixRecord, FixSource, FixStatus } from "@/api/client";
+import type { FixRecord, FixSource, FixStatus, ProdCheckResult } from "@/api/client";
 import type { Pop } from "@/components/shared/primitives";
 
 /** Label, colour and one-line meaning of each history status. */
@@ -28,7 +28,7 @@ export const FIX_STATUS: Record<FixStatus, { label: string; color: Pop; hint: st
     color: "cyan",
     hint: "Committed to the dev branch. No pull request yet.",
   },
-  pr_open: { label: "PR open", color: "primary", hint: "Part of an open dev → main pull request." },
+  pr_open: { label: "PR open", color: "primary", hint: "In a dev → main pull request. Once it merges, run a production check." },
   verified_in_prod: {
     label: "Verified in prod",
     color: "lime",
@@ -91,6 +91,8 @@ const EVENT_LABEL: Record<string, string> = {
   regressed: "Regressed in production",
   prod_check_pending_merge: "Waiting for PR merge",
   prod_check_waiting: "Waiting for post-merge traces",
+  prod_check_waiting_deploy: "Waiting for the deploy after merge",
+  prod_check_unconfirmed: "Can't confirm from traces",
   applied: "Applied to agent",
   rolled_back: "Rolled back",
   dismissed: "Dismissed",
@@ -128,6 +130,41 @@ export function latestFixFor(
     if (!latest || r.created_at > latest.created_at) latest = r;
   }
   return latest;
+}
+
+/** Label and colour of a production check verdict. */
+const PROD_VERDICT: Record<string, { label: string; color: Pop }> = {
+  verified_in_prod: { label: "Verified in prod", color: "lime" },
+  regressed: { label: "Regressed", color: "pink" },
+  pending_merge: { label: "Waiting for merge", color: "slate" },
+  waiting_for_deploy: { label: "Waiting for deploy", color: "cyan" },
+  waiting_for_traces: { label: "Waiting for traces", color: "cyan" },
+  cannot_confirm: { label: "Can't confirm", color: "amber" },
+  skipped: { label: "Skipped", color: "slate" },
+  error: { label: "Check failed", color: "pink" },
+};
+
+export function prodVerdict(verdict: string): { label: string; color: Pop } {
+  return PROD_VERDICT[verdict] ?? { label: verdict.replace(/_/g, " "), color: "slate" };
+}
+
+/** Code fixes with a pull request are the ones a production check can look at. */
+export function isProdCheckable(r: FixRecord): boolean {
+  return (
+    r.route === "code" &&
+    Boolean(r.pr?.number) &&
+    (r.status === "pr_open" || r.status === "verified_in_prod" || r.status === "regressed")
+  );
+}
+
+/** "2 verified in prod, 1 waiting for merge" */
+export function summariseProdCheck(results: ProdCheckResult[]): string {
+  if (results.length === 0) return "Nothing to check.";
+  const counts = new Map<string, number>();
+  for (const r of results) counts.set(r.outcome, (counts.get(r.outcome) ?? 0) + 1);
+  return [...counts]
+    .map(([outcome, n]) => `${n} ${prodVerdict(outcome).label.toLowerCase()}`)
+    .join(", ");
 }
 
 export function commitUrl(

@@ -20,6 +20,7 @@ import { Route as LogsRouteImport } from './routes/logs'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as TokensRouteImport } from './routes/tokens'
 import { Route as TracesRouteImport } from './routes/traces'
+import { Route as UsersRouteImport } from './routes/users'
 import { Route as WorkflowsRouteImport } from './routes/workflows'
 import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsProjectNameRouteImport } from './routes/projects.$projectName'
@@ -81,6 +82,11 @@ const TracesRoute = TracesRouteImport.update({
   path: '/traces',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkflowsRoute = WorkflowsRouteImport.update({
   id: '/workflows',
   path: '/workflows',
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/projects': typeof ProjectsRouteWithChildren
   '/tokens': typeof TokensRoute
   '/traces': typeof TracesRoute
+  '/users': typeof UsersRoute
   '/workflows': typeof WorkflowsRouteWithChildren
   '/projects/$projectName': typeof ProjectsProjectNameRoute
   '/workflows/$executionId': typeof WorkflowsExecutionIdRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/logs': typeof LogsRoute
   '/tokens': typeof TokensRoute
   '/traces': typeof TracesRoute
+  '/users': typeof UsersRoute
   '/projects/$projectName': typeof ProjectsProjectNameRoute
   '/workflows/$executionId': typeof WorkflowsExecutionIdRoute
   '/projects': typeof ProjectsIndexRoute
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/projects': typeof ProjectsRouteWithChildren
   '/tokens': typeof TokensRoute
   '/traces': typeof TracesRoute
+  '/users': typeof UsersRoute
   '/workflows': typeof WorkflowsRouteWithChildren
   '/projects/$projectName': typeof ProjectsProjectNameRoute
   '/workflows/$executionId': typeof WorkflowsExecutionIdRoute
@@ -174,6 +183,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/tokens'
     | '/traces'
+    | '/users'
     | '/workflows'
     | '/projects/$projectName'
     | '/workflows/$executionId'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/tokens'
     | '/traces'
+    | '/users'
     | '/projects/$projectName'
     | '/workflows/$executionId'
     | '/projects'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/tokens'
     | '/traces'
+    | '/users'
     | '/workflows'
     | '/projects/$projectName'
     | '/workflows/$executionId'
@@ -227,6 +239,7 @@ export interface RootRouteChildren {
   ProjectsRoute: typeof ProjectsRouteWithChildren
   TokensRoute: typeof TokensRoute
   TracesRoute: typeof TracesRoute
+  UsersRoute: typeof UsersRoute
   WorkflowsRoute: typeof WorkflowsRouteWithChildren
 }
 
@@ -309,6 +322,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TracesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workflows': {
       id: '/workflows'
       path: '/workflows'
@@ -387,6 +407,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsRoute: ProjectsRouteWithChildren,
   TokensRoute: TokensRoute,
   TracesRoute: TracesRoute,
+  UsersRoute: UsersRoute,
   WorkflowsRoute: WorkflowsRouteWithChildren,
 }
 export const routeTree = rootRouteImport

@@ -22,7 +22,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.config import MAX_TRACES
-from app.core.exceptions import MistralAPIError, TraceNotFoundError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError, TraceNotFoundError
 from app.catalog.pricing import get_pricing_catalog
 from app.schemas.tokens import (
     TokenAutoFixBridgeRequest,
@@ -49,7 +49,7 @@ router = APIRouter(prefix="/tokens", tags=["Token Efficiency Agent"])
 
 
 @router.get("/breakdown", response_model=TokenBreakdownResponse)
-async def get_token_breakdown(
+def get_token_breakdown(
     window: str = Query(default="7d", description="Time window (24h, 7d, 30d)"),
     limit: int = Query(default=50, ge=1, le=MAX_TRACES, description="Sample trace limit"),
 ) -> TokenBreakdownResponse:
@@ -58,6 +58,8 @@ async def get_token_breakdown(
         spans = get_sampled_spans(limit=limit)
         cat = get_pricing_catalog()
         return compute_token_breakdown(flat_spans=spans, window_str=window, catalog=cat)
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -66,7 +68,7 @@ async def get_token_breakdown(
 
 
 @router.get("/findings", response_model=TokenFindingsListResponse)
-async def list_token_findings(
+def list_token_findings(
     window: str = Query(default="7d", description="Time window (24h, 7d, 30d)"),
     finding_type: Optional[str] = Query(default=None, alias="type", description="Filter by finding type"),
     severity: Optional[str] = Query(default=None, description="Filter by severity: CRITICAL, HIGH, MEDIUM, LOW"),
@@ -108,7 +110,7 @@ async def list_token_findings(
 
 
 @router.get("/findings/{finding_id}", response_model=TokenFinding)
-async def get_token_finding_detail(
+def get_token_finding_detail(
     finding_id: str,
     limit: int = Query(default=50, ge=1, le=MAX_TRACES),
 ) -> TokenFinding:
@@ -125,7 +127,7 @@ async def get_token_finding_detail(
 
 
 @router.get("/traces/{trace_id}/findings", response_model=TraceTokenDeepDiveResponse)
-async def get_trace_token_findings(trace_id: str) -> TraceTokenDeepDiveResponse:
+def get_trace_token_findings(trace_id: str) -> TraceTokenDeepDiveResponse:
     """
     Deep-dive execution analysis: accepts trace_id or execution_id,
     reconstructs hierarchical span tree with exact token counts, and evaluates all 8 token detectors.
@@ -303,6 +305,8 @@ def bridge_token_finding_to_autofix(
             proposal=proposal,
             redirect_url=f"/evaluations?trace_id={target_trace_id}&source=token_efficiency",
         )
+    except MistralRateLimitError:
+        raise
     except Exception as exc:
         log.error("Error in autofix bridge for %s: %s", target_trace_id, exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to propose auto-fix: {exc}") from exc
@@ -312,7 +316,7 @@ def bridge_token_finding_to_autofix(
 
 @router.get("/traces/{trace_id}/bulk-diagnosis", response_model=WorkflowHolisticDiagnosisResponse)
 @router.get("/bulk-diagnosis/{trace_id}", response_model=WorkflowHolisticDiagnosisResponse)
-async def get_workflow_bulk_diagnosis(trace_id: str) -> WorkflowHolisticDiagnosisResponse:
+def get_workflow_bulk_diagnosis(trace_id: str) -> WorkflowHolisticDiagnosisResponse:
     """
     Holistic bulk diagnosis for a single workflow execution.
 

@@ -17,6 +17,8 @@ import {
   upsertAnnotation,
   verdictChoices,
 } from "@/lib/annotations";
+import type { User } from "@/api/auth";
+import { AsUser, testUser } from "@/test/as-user";
 
 const store: { annotations: Annotation[] } = { annotations: [] };
 const saveAnnotation = vi.fn();
@@ -81,16 +83,20 @@ function annotation(
       captured_at: "2026-11-05T09:00:00Z",
     },
     recheck: null,
-    author: "user 1",
+    author: "ana@example.com",
     created_at: "2026-11-05T09:00:00Z",
     updated_at: "2026-11-05T09:00:00Z",
     ...overrides,
   };
 }
 
-function wrap(node: ReactNode) {
+function wrap(node: ReactNode, user: User = testUser("ana@example.com")) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={qc}>
+      <AsUser user={user}>{node}</AsUser>
+    </QueryClientProvider>,
+  );
 }
 
 beforeEach(() => {
@@ -225,5 +231,34 @@ describe("VerdictReview", () => {
       corrected_verdict: null,
       verdict: { verdict: "LOOP_THRASH_DETECTED" },
     });
+  });
+});
+
+describe("reviews of more than one person", () => {
+  const theirs = () =>
+    annotation({ id: "b1", author: "ben@example.com", rating: "agree", comment: "Looks right." });
+
+  it("shows another person's review without a way to change it", async () => {
+    store.annotations = [theirs()];
+    wrap(<VerdictReview executionId="claim-42" entry={ENTRY} judge={JUDGE} />);
+
+    expect(await screen.findByText("Looks right.")).toBeInTheDocument();
+    expect(screen.getByText("ben@example.com")).toBeInTheDocument();
+    // The user has not rated yet, so no button is selected and there is nothing to remove.
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+  });
+
+  it("lets a read-only user read the reviews but not rate", async () => {
+    store.annotations = [theirs(), annotation()];
+    wrap(
+      <VerdictReview executionId="claim-42" entry={ENTRY} judge={JUDGE} />,
+      testUser("vic@example.com", ["observability:read"]),
+    );
+
+    expect(await screen.findByText("ben@example.com")).toBeInTheDocument();
+    expect(screen.getByText("ana@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

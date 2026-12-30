@@ -12,62 +12,109 @@
 // ── Base URL ─────────────────────────────────────────────────────────────────
 const CONFIGURED_API_BASE: string =
   (import.meta.env['VITE_API_URL'] as string | undefined) ?? "http://localhost:8000";
-let resolvedApiBase: string = CONFIGURED_API_BASE;
+
+/**
+ * "localhost" and "127.0.0.1" are the same computer, but the browser sends the sign-in cookie only
+ * when the page and the API use the same name. So a local API takes the name the page uses.
+ */
+export function matchPageHost(apiBase: string, pageHost: string | undefined): string {
+  const local = ["localhost", "127.0.0.1"];
+  if (!pageHost || !local.includes(pageHost)) return apiBase;
+  return apiBase.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)(?=[:/]|$)/, `$1${pageHost}`);
+}
+
+let resolvedApiBase: string = matchPageHost(
+  CONFIGURED_API_BASE,
+  typeof window === "undefined" ? undefined : window.location.hostname,
+);
 
 export function getApiBase(): string {
   return resolvedApiBase;
 }
 
+// ── Errors ───────────────────────────────────────────────────────────────────
+
+/** Default message shown when Mistral returns HTTP 429. */
+export const MISTRAL_BUSY_MESSAGE = "Mistral is busy. Try again later.";
+
+/** The server answered with an error. `message` is safe to show to the user. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/** True when an error represents HTTP 429 (Mistral rate limit). */
+export function isRateLimitError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 429;
+}
+
+async function toApiError(res: Response, fallback: string): Promise<ApiError> {
+  let message = res.status === 429 ? MISTRAL_BUSY_MESSAGE : fallback;
+  try {
+    const { detail } = (await res.json()) as { detail?: unknown };
+    if (typeof detail === "string" && detail) message = detail;
+    // FastAPI sends a list when a field of the request is not correct.
+    else if (Array.isArray(detail)) {
+      message = detail.map((d: { msg?: string }) => d.msg ?? "").filter(Boolean).join(" ") || message;
+    }
+  } catch {
+    /* the body is not JSON */
+  }
+  return new ApiError(message, res.status);
+}
+
+const signedOutListeners = new Set<() => void>();
+
+/** Calls `listener` when the server says that nobody is signed in. Returns the unsubscribe function. */
+export function onSignedOut(listener: () => void): () => void {
+  signedOutListeners.add(listener);
+  return () => {
+    signedOutListeners.delete(listener);
+  };
+}
+
 // ── Core fetcher ─────────────────────────────────────────────────────────────
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  let url = `${resolvedApiBase}${path}`;
+/** All requests go through here: sends the sign-in cookie, and throws ApiError on an error answer. */
+async function request(path: string, init: RequestInit | undefined, errorLabel: string): Promise<Response> {
+  const send = (base: string) =>
+    fetch(`${base}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+
   let res: Response;
   try {
-    res = await fetch(url, {
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-      ...init,
-    });
+    res = await send(resolvedApiBase);
   } catch (fetchErr) {
     // Port mismatch fallback: if 8001 fails, try 8000 (and vice versa)
-    if (resolvedApiBase.includes(":8001")) {
-      const altBase = resolvedApiBase.replace(":8001", ":8000");
-      try {
-        res = await fetch(`${altBase}${path}`, {
-          headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-          ...init,
-        });
-        resolvedApiBase = altBase;
-      } catch {
-        throw fetchErr;
-      }
-    } else if (resolvedApiBase.includes(":8000")) {
-      const altBase = resolvedApiBase.replace(":8000", ":8001");
-      try {
-        res = await fetch(`${altBase}${path}`, {
-          headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-          ...init,
-        });
-        resolvedApiBase = altBase;
-      } catch {
-        throw fetchErr;
-      }
-    } else {
+    const altBase = resolvedApiBase.includes(":8001")
+      ? resolvedApiBase.replace(":8001", ":8000")
+      : resolvedApiBase.replace(":8000", ":8001");
+    if (altBase === resolvedApiBase) throw fetchErr;
+    try {
+      res = await send(altBase);
+    } catch {
       throw fetchErr;
     }
+    resolvedApiBase = altBase;
   }
 
   if (!res.ok) {
-    let message = `API error ${res.status}`;
-    try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) message = body.detail;
-    } catch {
-      /* ignore parse error */
-    }
-    throw new Error(message);
+    if (res.status === 401) signedOutListeners.forEach((listener) => listener());
+    throw await toApiError(res, `${errorLabel} ${res.status}`);
   }
+  return res;
+}
 
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await request(path, init, "API error");
   return res.json() as Promise<T>;
 }
 
@@ -1172,6 +1219,10 @@ export interface ApiProposeFixResponse {
   original_instructions?: string;
   agent_update_applied?: boolean;
   callable_metadata?: Record<string, unknown>;
+  /** Repo functions on the failing stack trace: candidates for allowed_targets */
+  suggested_targets?: FixTarget[];
+  /** Most functions one fix may touch, the main target included */
+  max_targets?: number;
   /** Short view of the trace data the pytest engine reproduces the defect from (Route B) */
   replay_summary?: ApiReplaySummary;
   verbal_diagnosis?: string;
@@ -1270,6 +1321,12 @@ export interface ApiCalibration {
 export type ApiVerificationLevel = "reproduced_and_fixed" | "unverified_patch" | "failed";
 
 /** Verify a proposed code fix with the pytest engine (Route B) */
+/** One function the fixer may edit */
+export interface FixTarget {
+  file: string;
+  function: string;
+}
+
 export interface ApiVerifyFixRequest {
   target_file: string;
   failing_component: string;
@@ -1280,9 +1337,11 @@ export interface ApiVerifyFixRequest {
   anomaly_category?: string;
   patch_type?: string;
   callable_metadata?: Record<string, unknown> | undefined;
-  custom_repo_path?: string;
   /** Verify on top of an earlier, not yet applied run of the same file */
   stack_on_run_id?: string | null | undefined;
+  /** Let the fixer edit `allowed_targets` as well as the main target */
+  allow_multi_target?: boolean;
+  allowed_targets?: FixTarget[];
   /** The proposal's code_fix, kept in history */
   code_fix?: { before?: string; after?: string; description?: string };
   source?: FixSource;
@@ -1293,6 +1352,35 @@ export interface ApiVerifyFixRequest {
  * `overall_passed` is true only for reproduced_and_fixed; `patch_ready` also covers
  * unverified_patch (committable after a person reviews the diff).
  */
+export interface ApiRoutingAttempt {
+  role: string;
+  attempt: number;
+  model: string;
+  model_id?: string | null;
+  thinking?: string | null;
+  duration_s?: number | null;
+  tokens?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cached_input_tokens?: number;
+    total_tokens?: number;
+  } | null;
+  rate_limited?: boolean;
+}
+
+export interface ApiRoutingInfo {
+  mode: "off" | "shadow" | "on" | string;
+  defect_class?: "simple" | "complex" | string | null;
+  reason?: string | null;
+  used_judge?: boolean;
+  used_fallback?: boolean;
+  judge_model?: string | null;
+  judge_attempts?: { model: string; ok: boolean; detail: string }[];
+  latency_ms?: number | null;
+  error?: string | null;
+  attempts?: ApiRoutingAttempt[];
+}
+
 export interface ApiVerifyFixResponse {
   run_id?: string | null;
   overall_passed: boolean;
@@ -1316,6 +1404,7 @@ export interface ApiVerifyFixResponse {
   tests?: ApiVerificationTest[];
   calibration?: ApiCalibration;
   replay_summary?: ApiReplaySummary;
+  routing?: ApiRoutingInfo | null;
   test_file?: string | null;
   test_code?: string | null;
   combined_logs?: string;
@@ -1364,6 +1453,32 @@ export interface ApiGeneratePrResponse {
   /** History records moved to "PR open": every committed fix on dev is in this PR */
   history_ids?: string[];
   error?: string;
+}
+
+/** unknown: GitHub reports no checks for the commit */
+export type PrCiState = "success" | "failure" | "pending" | "unknown";
+
+export interface PrCiStatusResponse {
+  repo: string;
+  pr_number: number | null;
+  sha: string;
+  status: PrCiState;
+  check_runs: {
+    name: string | null;
+    status: string | null;
+    conclusion: string | null;
+    html_url: string | null;
+  }[];
+  statuses: { context: string | null; state: string | null; target_url: string | null }[];
+}
+
+export async function fetchPrCiStatus(
+  prNumber: number,
+  repo?: string | null,
+): Promise<PrCiStatusResponse> {
+  const qs = new URLSearchParams({ pr_number: String(prNumber) });
+  if (repo) qs.set("target_repo", repo);
+  return apiFetch<PrCiStatusResponse>(`/api/gitops/pr-status?${qs}`);
 }
 
 /** Fix Agent + GitHub connectivity status */
@@ -1490,22 +1605,7 @@ async function postNdjsonStream<E>(
   onEvent: (event: E) => void,
   errorLabel: string
 ): Promise<void> {
-  const res = await fetch(`${getApiBase()}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    let message = `${errorLabel} ${res.status}`;
-    try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) message = body.detail;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(message);
-  }
+  const res = await request(path, { method: "POST", body: JSON.stringify(payload) }, errorLabel);
 
   if (!res.body) {
     throw new Error("ReadableStream not supported by browser response.");
@@ -1965,6 +2065,7 @@ export interface FixRecord {
     decision?: string | null;
     winner?: string | null;
     duration_ms?: number | null;
+    routing?: ApiRoutingInfo | null;
     detail: string | null;
     at: string;
   } | null;
@@ -1982,6 +2083,8 @@ export interface FixRecord {
     checked_at: string;
     pr_merged: boolean;
     merged_at: string | null;
+    wait_minutes?: number;
+    counted_from?: string | null;
     traces_checked: number;
     matching_failures: number;
     sample_trace_ids: string[];
@@ -2010,6 +2113,30 @@ export async function fetchFixHistory(limit = 1000): Promise<FixRecord[]> {
 /** Dismisses the fix's latest record (404 when it has none, 409 when it already shipped). */
 export async function dismissFix(payload: DismissFixRequest): Promise<FixRecord> {
   return apiFetch<FixRecord>("/api/autofix/history/dismiss", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** One record's outcome; `prod_verification` is missing when the check failed or did not apply. */
+export interface ProdCheckResult {
+  record_id: string;
+  outcome: string;
+  status: FixStatus;
+  detail?: string | null;
+  prod_verification?: FixRecord["prod_verification"];
+}
+
+export interface CheckProdResponse {
+  checked: number;
+  verified_in_prod: number;
+  regressed: number;
+  results: ProdCheckResult[];
+}
+
+/** Checks one merged fix, or every shipped code fix, against its post-merge traces. */
+export async function checkProd(payload: { record_id?: string }): Promise<CheckProdResponse> {
+  return apiFetch<CheckProdResponse>("/api/autofix/history/check-prod", {
     method: "POST",
     body: JSON.stringify(payload),
   });

@@ -36,6 +36,10 @@ class CheckProdRequest(BaseModel):
     record_id: Optional[str] = Field(default=None, description="Optional single history record id to check")
     min_traces: int = Field(default=3, ge=1, le=100, description="Minimum post-merge traces before verified_in_prod")
     lookback_hours: int = Field(default=72, ge=1, le=720, description="Hours of spans to search")
+    wait_minutes: Optional[int] = Field(
+        default=None, ge=0, le=10080,
+        description="Minutes after the merge before traces count (default AUTOFIX_PROD_WAIT_MINUTES)",
+    )
 
 
 @router.get("", response_model=List[Dict[str, Any]])
@@ -75,6 +79,7 @@ def check_prod_verification(body: CheckProdRequest):
             record_id=body.record_id,
             min_traces=body.min_traces,
             lookback_hours=body.lookback_hours,
+            wait_minutes=body.wait_minutes,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

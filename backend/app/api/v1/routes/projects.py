@@ -19,14 +19,14 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import MistralAPIError, ProjectNotFoundError
+from app.core.exceptions import MistralAPIError, MistralRateLimitError, ProjectNotFoundError
 from app.services.telemetry.project_service import get_project, get_projects
 
 router = APIRouter()
 
 
 @router.get("/projects", tags=["Projects"])
-async def list_projects(
+def list_projects(
     hours: int | None = Query(None, ge=1, le=720, description="Only count traces started in the last N hours"),
     environment: str | None = Query(None, description="Only count traces of one environment (see GET /api/filters)"),
 ) -> dict[str, Any]:
@@ -44,6 +44,8 @@ async def list_projects(
     try:
         return {"status": "ok", **get_projects(hours=hours, environment=environment)}
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -52,7 +54,7 @@ async def list_projects(
 
 
 @router.get("/projects/{project_name}", tags=["Projects"])
-async def project_detail(
+def project_detail(
     project_name: str,
     hours: int | None = Query(None, ge=1, le=720, description="Only include traces started in the last N hours"),
     status: str | None = Query(None, description="Filter traces by status (RUNNING, COMPLETED, FAILED, ...)"),
@@ -71,6 +73,8 @@ async def project_detail(
     except ProjectNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

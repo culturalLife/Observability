@@ -33,5 +33,22 @@ class EvaluateAgentFixRequest(BaseModel):
     )
 
 
+class ToolChoice(BaseModel):
+    tool: str = Field(..., description="Name of the tool as the agent sees it")
+    kind: Literal["real", "simulated"] = Field(
+        ..., description="'real' runs the repository's code in the sandbox; 'simulated' does not"
+    )
+    target: Optional[str] = Field(
+        default=None, description="'package.module:function' or 'package.module:Class.method'. Default: the drafted one"
+    )
+    style: Optional[Literal["kwargs", "name_and_args"]] = Field(
+        default=None, description="'kwargs': fn(**arguments); 'name_and_args': fn(tool, arguments). Default: the drafted one"
+    )
+
+
+class ApproveToolListRequest(BaseModel):
+    tools: List[ToolChoice] = Field(..., description="One choice for each tool of the drafted list")
+
+
 class ApplyAgentFixRequest(BaseModel):
     variant_id: str = Field(..., description="Evaluated variant to upload ('A', 'B' or 'D')")

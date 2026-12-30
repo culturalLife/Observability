@@ -35,6 +35,7 @@ import {
   useDetectorsList,
 } from "@/api/queries";
 import { useFilters } from "@/context/filter-context";
+import { Can } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { detectorBadgeStyle } from "@/lib/detector-colors";
 import type { ApiJudge, ApiProviderInfo, ApiProviderModel, ApiTokenDetector } from "@/api/client";
@@ -185,14 +186,16 @@ function JudgeCard({
     <article className="group flex flex-col rounded-lg border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-[14px] leading-snug font-medium">{j.name}</h3>
-        <button
-          onClick={onDelete}
-          aria-label={`Delete judge ${j.name}`}
-          title="Delete judge"
-          className="-mt-1 -mr-1 shrink-0 rounded p-1.5 text-subtle opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-destructive focus-visible:opacity-100"
-        >
-          <Trash2 className="size-3.5" />
-        </button>
+        <Can permission="judges:manage">
+          <button
+            onClick={onDelete}
+            aria-label={`Delete judge ${j.name}`}
+            title="Delete judge"
+            className="-mt-1 -mr-1 shrink-0 rounded p-1.5 text-subtle opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-destructive focus-visible:opacity-100"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </Can>
       </div>
 
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
@@ -267,9 +270,11 @@ function JudgeCard({
 
       <div className="mt-auto flex items-center justify-between gap-3 pt-3.5">
         <DetailsToggle open={open} onClick={() => setOpen((v) => !v)} />
-        <button onClick={onTest} className={cn(btnGhost, "h-7 px-2.5 text-xs")}>
-          <Play className="size-3" /> Test
-        </button>
+        <Can permission="evaluations:run">
+          <button onClick={onTest} className={cn(btnGhost, "h-7 px-2.5 text-xs")}>
+            <Play className="size-3" /> Test
+          </button>
+        </Can>
       </div>
     </article>
   );
@@ -397,9 +402,11 @@ function Judges() {
         title="Judges"
         description="Judges score a trace against a rubric you write. Built-in detectors find token waste with fixed rules."
         right={
-          <button onClick={() => setShowCreateModal(true)} className={btnPrimary}>
-            <Plus className="size-3.5" /> New judge
-          </button>
+          <Can permission="judges:manage">
+            <button onClick={() => setShowCreateModal(true)} className={btnPrimary}>
+              <Plus className="size-3.5" /> New judge
+            </button>
+          </Can>
         }
       />
 

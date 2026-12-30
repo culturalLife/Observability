@@ -125,13 +125,14 @@ def match_failure(test: Dict[str, Any], expected: Dict[str, Any]) -> Tuple[bool,
         return False, "The test was skipped."
     if when != "call":
         return False, f"The test errored during {when or 'collection'} ({test.get('exc_type')}: {test.get('exc_message')}), not while calling the code."
-    if not test.get("target_calls"):
+    frames = test.get("frames") or []
+    # A traceback through the target proves the call even when the call counter missed it.
+    if not test.get("target_calls") and not _frame_in_target(frames, expected):
         return False, ("The test never called the target function "
                        f"`{expected.get('function')}`; call it through its module so the fix is exercised.")
 
     exc_type = _short_type(test.get("exc_type") or "")
     kind = expected.get("kind")
-    frames = test.get("frames") or []
     if kind == "crash":
         want = expected.get("exc_type") or ""
         if exc_type in _ASSERTION_TYPES and want not in _ASSERTION_TYPES:

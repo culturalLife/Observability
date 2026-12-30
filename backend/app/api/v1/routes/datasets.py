@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Query
 
-from app.core.exceptions import DatasetNotFoundError, MistralAPIError
+from app.core.exceptions import DatasetNotFoundError, MistralAPIError, MistralRateLimitError
 from app.schemas.datasets import CreateDatasetRequest, CreateRecordRequest, UpdateDatasetRequest
 from app.services.evaluation.dataset_service import (
     add_record_to_dataset,
@@ -37,7 +37,7 @@ router = APIRouter()
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/datasets", tags=["Datasets"])
-async def list_datasets(
+def list_datasets(
     q: Optional[str] = Query(None, description="Search query string"),
     page_size: int = Query(50, ge=1, le=200),
     page: int = Query(1, ge=1),
@@ -47,6 +47,8 @@ async def list_datasets(
     """
     try:
         return get_datasets_list(page_size=page_size, page=page, q=q)
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -54,12 +56,14 @@ async def list_datasets(
 
 
 @router.post("/datasets", tags=["Datasets"], status_code=201)
-async def create_dataset(payload: CreateDatasetRequest) -> dict[str, Any]:
+def create_dataset(payload: CreateDatasetRequest) -> dict[str, Any]:
     """
     Creates a new dataset container.
     """
     try:
         return create_new_dataset(name=payload.name, description=payload.description)
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -67,7 +71,7 @@ async def create_dataset(payload: CreateDatasetRequest) -> dict[str, Any]:
 
 
 @router.get("/datasets/{dataset_id}", tags=["Datasets"])
-async def get_dataset(dataset_id: str) -> dict[str, Any]:
+def get_dataset(dataset_id: str) -> dict[str, Any]:
     """
     Returns full details for a single dataset.
     """
@@ -75,6 +79,8 @@ async def get_dataset(dataset_id: str) -> dict[str, Any]:
         return get_dataset_detail(dataset_id)
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -85,7 +91,7 @@ async def get_dataset(dataset_id: str) -> dict[str, Any]:
 
 
 @router.patch("/datasets/{dataset_id}", tags=["Datasets"])
-async def update_dataset(dataset_id: str, payload: UpdateDatasetRequest) -> dict[str, Any]:
+def update_dataset(dataset_id: str, payload: UpdateDatasetRequest) -> dict[str, Any]:
     """
     Updates a dataset's name or description.
     """
@@ -97,6 +103,8 @@ async def update_dataset(dataset_id: str, payload: UpdateDatasetRequest) -> dict
         )
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -107,7 +115,7 @@ async def update_dataset(dataset_id: str, payload: UpdateDatasetRequest) -> dict
 
 
 @router.delete("/datasets/{dataset_id}", tags=["Datasets"])
-async def delete_dataset(dataset_id: str) -> dict[str, Any]:
+def delete_dataset(dataset_id: str) -> dict[str, Any]:
     """
     Deletes a dataset by ID.
     """
@@ -115,6 +123,8 @@ async def delete_dataset(dataset_id: str) -> dict[str, Any]:
         return remove_dataset(dataset_id)
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -125,7 +135,7 @@ async def delete_dataset(dataset_id: str) -> dict[str, Any]:
 
 
 @router.get("/datasets/{dataset_id}/records", tags=["Datasets"])
-async def list_records(
+def list_records(
     dataset_id: str,
     page_size: int = Query(50, ge=1, le=200),
     page: int = Query(1, ge=1),
@@ -137,6 +147,8 @@ async def list_records(
         return get_dataset_records(dataset_id=dataset_id, page_size=page_size, page=page)
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -147,7 +159,7 @@ async def list_records(
 
 
 @router.post("/datasets/{dataset_id}/records", tags=["Datasets"], status_code=201)
-async def create_record(dataset_id: str, payload: CreateRecordRequest) -> dict[str, Any]:
+def create_record(dataset_id: str, payload: CreateRecordRequest) -> dict[str, Any]:
     """
     Creates a new evaluation record in a dataset.
     """
@@ -166,6 +178,8 @@ async def create_record(dataset_id: str, payload: CreateRecordRequest) -> dict[s
         )
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -176,7 +190,7 @@ async def create_record(dataset_id: str, payload: CreateRecordRequest) -> dict[s
 
 
 @router.post("/datasets/{dataset_id}/export", tags=["Datasets"])
-async def export_to_jsonl(dataset_id: str) -> dict[str, Any]:
+def export_to_jsonl(dataset_id: str) -> dict[str, Any]:
     """
     Exports dataset records into a JSONL file via Mistral Files API.
     """
@@ -184,6 +198,8 @@ async def export_to_jsonl(dataset_id: str) -> dict[str, Any]:
         return export_dataset(dataset_id=dataset_id)
     except DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MistralRateLimitError:
+        raise
     except MistralAPIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
